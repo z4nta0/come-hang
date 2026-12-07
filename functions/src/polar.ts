@@ -22,10 +22,11 @@ import { timingSafeEqual } from 'node:crypto';               // What: Timing Saf
  * bought it. The API token and webhook secret are secrets, and the product,
  * the API's address, and where a buyer returns to are settings each project
  * gives in its environment file, live Polar for the live project and the
- * sandbox for staging. The product has no default, so a project without one
- * sells nothing. A webhook is signed the Standard Webhooks way, over its ID,
- * timestamp, and body, and is refused when unsigned, mismatched, or more
- * than five minutes off the clock.
+ * sandbox for staging. Every request pins Polar's API version, so a change
+ * of Polar's default never changes what it gets back. The product has no
+ * default, so a project without one sells nothing. A webhook is signed the
+ * Standard Webhooks way, over its ID, timestamp, and body, and is refused
+ * when unsigned, mismatched, or more than five minutes off the clock.
  *
  * Sections:
  *  - Types
@@ -50,6 +51,7 @@ type PolOrdTyp = { customer? : { external_id? : string | null }, id : string, me
 // #region Constants
 
 const API_URL_PAR = defineString( 'POLAR_API_URL', { default : 'https://sandbox-api.polar.sh' } );            // What: API URL Parameter. Why: Staging buys through Polar's sandbox and live through live Polar. How: This reads the project's address, the sandbox unless set.
+const API_VER_STR = '2026-10';                                                                                // What: API Version String. Why: A request with no version takes Polar's default, which changes on its own, and 2027-01 becomes it on January 11, 2027, with breaking changes. How: Every request pins this version through its Polar-Version header.
 const POL_TOK_SEC = defineSecret( 'POLAR_ACCESS_TOKEN' );                                                     // What: Polar Token Secret. Why: Creating a checkout needs the organization's token. How: This declares it.
 const POL_WEB_SEC = defineSecret( 'POLAR_WEBHOOK_SECRET' );                                                   // What: Polar Webhook Secret. Why: Only a webhook signed with it is Polar's. How: This declares it.
 const PRO_IDE_PAR = defineString( 'POLAR_PRODUCT_ID', { default : '' } );                                     // What: Product Identifier Parameter. Why: Only the upgrade's product grants it. How: This reads the project's product, empty until set, so nothing is sold or granted.
@@ -188,7 +190,7 @@ const verWebFun = ( bodTexStr : string, heaGetFun : ( heaNamStr : string ) => st
 
 // #region Exports
 
-export { API_URL_PAR, ordUidFun, POL_TOK_SEC, POL_WEB_SEC, type PolOrdTyp, PRO_IDE_PAR, SUC_URL_PAR, verWebFun }; // What: Named Exports. Why: The checkout and webhook functions share Polar's settings and checks. How: This exports them.
+export { API_URL_PAR, API_VER_STR, ordUidFun, POL_TOK_SEC, POL_WEB_SEC, type PolOrdTyp, PRO_IDE_PAR, SUC_URL_PAR, verWebFun }; // What: Named Exports. Why: The checkout and webhook functions share Polar's settings and checks. How: This exports them.
 
 // #endregion Exports
 

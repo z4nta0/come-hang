@@ -56,8 +56,8 @@ const PUR_LIB_STR = '../../functions/lib/purchase.js'; // What: Purchase Library
 
 // #region Module State
 
-const JOB_VAL_OBJ = JSON.parse( readFileSync( 0, 'utf8' ) ) as JobValTyp; // What: Job Value Object. Why: The parent sends the run's details. How: This reads standard input. // What: Type Assertion Note. Why: The parent writes a job of this shape. How: The as reads it so.
-const REQ_LIS_ARR : { bodObj : unknown, urlStr : string }[] = [];         // What: Request List Array. Why: The parent checks what Polar was asked. How: This collects each request.
+const JOB_VAL_OBJ = JSON.parse( readFileSync( 0, 'utf8' ) ) as JobValTyp;          // What: Job Value Object. Why: The parent sends the run's details. How: This reads standard input. // What: Type Assertion Note. Why: The parent writes a job of this shape. How: The as reads it so.
+const REQ_LIS_ARR : { bodObj : unknown, urlStr : string, verStr : string }[] = []; // What: Request List Array. Why: The parent checks what Polar was asked. How: This collects each request.
 
 // #endregion Module State
 
@@ -83,7 +83,7 @@ for ( const [ envNamStr, envValStr ] of Object.entries( JOB_VAL_OBJ.envObj ) ) {
 globalThis.fetch = async ( urlValAny : unknown, iniValObj? : RequestInit ) => { // What: Polar Stand-In. Why: No real checkout should be made. How: This records each request and answers with a checkout's address, or an error when asked to fail.
 
 
-	REQ_LIS_ARR.push( { bodObj : JSON.parse( String( iniValObj?.body ) ), urlStr : String( urlValAny ) } ); // What: Request Record Call. Why: The parent checks the request. How: This keeps its address and body.
+	REQ_LIS_ARR.push( { bodObj : JSON.parse( String( iniValObj?.body ) ), urlStr : String( urlValAny ), verStr : new Headers( iniValObj?.headers ).get( 'Polar-Version' ) ?? '' } ); // What: Request Record Call. Why: The parent checks the request. How: This keeps its address, body, and pinned API version, empty when none was sent.
 
 
 

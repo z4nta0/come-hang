@@ -79,7 +79,7 @@ let purEnvObj : RulesTestEnvironment; // What: Purchase Environment Object. Why:
 
 // #region Helpers
 
-type ChiResTyp = { errCodStr? : string, reqLisArr? : { bodObj : unknown, urlStr : string }[], stsNum? : number, valAny? : unknown }; // What: Child Result Type. Why: Both kinds of run report through one shape. How: This types the webhook's status and the call's value, error code, and Polar requests.
+type ChiResTyp = { errCodStr? : string, reqLisArr? : { bodObj : unknown, urlStr : string, verStr : string }[], stsNum? : number, valAny? : unknown }; // What: Child Result Type. Why: Both kinds of run report through one shape. How: This types the webhook's status and the call's value, error code, and Polar requests.
 
 // #region chiRunFun
 
@@ -328,7 +328,7 @@ test( "the checkout opens for a Google-linked identity that hasn't paid, tagged 
 	expect( ( await calRunFun( gooUidStr, { POLAR_PRODUCT_ID : null } ) ).errCodStr ).toBe( 'unavailable' );          // What: No Product Check. Why: Nothing can be sold without the product. How: This expects the call refused with it unset.
 	expect( ( await calRunFun( gooUidStr, { POLAR_ACCESS_TOKEN : null } ) ).errCodStr ).toBe( 'unavailable' );        // What: No Token Check. Why: Polar can't be asked without the token. How: This expects the call refused with it unset.
 	expect( ( await calRunFun( gooUidStr, {}, false ) ).errCodStr ).toBe( 'internal' );                                // What: Polar Failure Check. Why: The app tells the buyer to try again. How: This expects the call refused when Polar fails.
-	expect( await calRunFun( gooUidStr ) ).toEqual( { reqLisArr : [ { bodObj : { customer_email : expect.stringMatching( /^bob-/ ), external_customer_id : gooUidStr, metadata : { firebaseUid : gooUidStr }, products : [ PRO_IDE_STR ], success_url : 'https://comehang.app/?purchase=done' }, urlStr : 'https://sandbox-api.polar.sh/v1/checkouts/' } ], valAny : { urlValStr : 'https://sandbox.polar.sh/checkout/c1' } } ); // What: Checkout Check. Why: The app opens the checkout, the webhook finds the buyer by the tags, and the buyer returns to the app. How: This expects the address and one request to Polar with the product, tags, email, and return address.
+	expect( await calRunFun( gooUidStr ) ).toEqual( { reqLisArr : [ { bodObj : { customer_email : expect.stringMatching( /^bob-/ ), external_customer_id : gooUidStr, metadata : { firebaseUid : gooUidStr }, products : [ PRO_IDE_STR ], success_url : 'https://comehang.app/?purchase=done' }, urlStr : 'https://sandbox-api.polar.sh/v1/checkouts/', verStr : '2026-10' } ], valAny : { urlValStr : 'https://sandbox.polar.sh/checkout/c1' } } ); // What: Checkout Check. Why: The app opens the checkout, the webhook finds the buyer by the tags, and the buyer returns to the app. How: This expects the address and one request to Polar with the product, tags, email, and return address, pinned to the API version 2026-10.
 
 
 } );
