@@ -4,6 +4,7 @@
 // #region Imports
 
 import { API_URL_PAR } from './polar.ts';                   // What: API URL Parameter. Why: The checkout is created on this project's Polar. How: This is its address.
+import { API_VER_STR } from './polar.ts';                   // What: API Version String. Why: Polar's default version changes on its own. How: The checkout pins this one.
 import { CAL_OPT_OBJ } from './setup.ts';                   // What: Callable Options Object. Why: The checkout is called by the app, so it refuses a call without App Check outside the emulator. How: The checkout spreads them into its own.
 import { FieldValue  } from 'firebase-admin/firestore';     // What: Field Value. Why: A refund removes the paid flag. How: This deletes the field.
 import { FIR_DAT_OBJ } from './setup.ts';                   // What: Firestore Database Object. Why: The paid flag and the handled deliveries live in Firestore. How: This reaches it past the rules.
@@ -128,8 +129,8 @@ const cheCreFun = onCall( { ...CAL_OPT_OBJ, secrets : [ POL_TOK_SEC ] }, async (
 
 		}),
 
-		headers : { 'Authorization' : `Bearer ${ polTokStr }`, 'Content-Type' : 'application/json' }, // What: Headers. Why: Polar needs the token and the body's type. How: This sends both.
-		method  : 'POST'                                                                              // What: Method. Why: A checkout is created by a post. How: This names it.
+		headers : { 'Authorization' : `Bearer ${ polTokStr }`, 'Content-Type' : 'application/json', 'Polar-Version' : API_VER_STR }, // What: Headers. Why: Polar needs the token, the body's type, and the API version the checkout is built for. How: This sends all three.
+		method  : 'POST'                                                                                                            // What: Method. Why: A checkout is created by a post. How: This names it.
 
 
 	} );
