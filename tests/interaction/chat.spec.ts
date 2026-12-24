@@ -29,8 +29,9 @@ import type { RulesTestEnvironment } from '@firebase/rules-unit-testing'; // Wha
  * name, initials, and color while the sender sees it as their own, the
  * composer sends on Enter, keeps a Shift+Enter line break, and clears itself,
  * a chat longer than its log opens at the newest message and reads back to
- * the first, a message with characters the chat refuses is announced and
- * kept, and the group's next event is pinned above the chat.
+ * the first, a photo far up a long chat waits until the log nears it, a
+ * message with characters the chat refuses is announced and kept, and the
+ * group's next event is pinned above the chat.
  *
  * Sections:
  *  - Module State
@@ -64,6 +65,27 @@ const groOpeFun = async ( curPagObj : Page ) : Promise< void > => { // What: Gro
 
 
 };
+
+
+
+const pngDraFun = async ( curPagObj : Page ) : Promise< string > => curPagObj.evaluate( () => { // What: PNG Draw Function. Why: The photo tests hand the picker a real image the browser can shrink. How: This draws a two-color rectangle on a canvas in the page and reads it back as a PNG's base64.
+
+
+	const canEleObj = document.createElement( 'canvas' ); // What: Canvas Element Object. Why: The photo is drawn in the page. How: This makes a canvas off the page.
+
+
+	canEleObj.width  = 400; // What: Canvas Width Assignment. Why: The photo needs a size. How: This makes it 400px wide.
+	canEleObj.height = 300; // What: Canvas Height Assignment. Why: The photo needs a size. How: This makes it 300px tall.
+
+
+	canEleObj.getContext( '2d' )!.fillRect( 0, 0, 200, 300 ); // What: Fill Call. Why: The photo needs something in it. How: This fills its left half black. // What: Non-Null Note. Why: A new canvas always gives a 2D context the first time it's asked. How: The ! reads it as present.
+
+
+
+	return canEleObj.toDataURL( 'image/png' ).split( ',' )[ 1 ]; // What: Base64 Return. Why: The test hands the bytes to the picker. How: This returns the PNG's base64, after its data URL prefix.
+
+
+} );
 
 // #endregion Helpers
 
@@ -379,30 +401,10 @@ test( 'a picked photo is previewed, sent with its caption, shown in the chat, an
 	await groOpeFun( curPagObj ); // What: Group Open Call. Why: The test starts in a chat. How: This creates a group and opens it.
 
 
-	const pngB64Str = await curPagObj.evaluate( () => { // What: PNG Base64 String. Why: The picker needs a real image the browser can shrink. How: This draws a two-color rectangle on a canvas and reads it back as a PNG.
-
-
-		const canEleObj = document.createElement( 'canvas' ); // What: Canvas Element Object. Why: The photo is drawn in the page. How: This makes a canvas off the page.
-
-
-		canEleObj.width  = 400; // What: Canvas Width Assignment. Why: The photo needs a size. How: This makes it 400px wide.
-		canEleObj.height = 300; // What: Canvas Height Assignment. Why: The photo needs a size. How: This makes it 300px tall.
-
-
-		canEleObj.getContext( '2d' )!.fillRect( 0, 0, 200, 300 ); // What: Fill Call. Why: The photo needs something in it. How: This fills its left half black. // What: Non-Null Note. Why: A new canvas always gives a 2D context the first time it's asked. How: The ! reads it as present.
-
-
-
-		return canEleObj.toDataURL( 'image/png' ).split( ',' )[ 1 ]; // What: Base64 Return. Why: The test hands the bytes to the picker. How: This returns the PNG's base64, after its data URL prefix.
-
-
-	} );
-
-
-
-	const filInpObj = curPagObj.locator( 'form input[type="file"]' );                                                  // What: File Input Object. Why: The photo button opens this hidden picker. How: This finds it in the composer.
-	const filValObj = { buffer : Buffer.from( pngB64Str, 'base64' ), mimeType : 'image/png', name : 'look.png' };     // What: File Value Object. Why: The picker is handed the drawn photo. How: This holds it as a file.
-	const texBoxObj = curPagObj.getByRole( 'textbox', { exact : true, name : 'Message' } );                              // What: Text Box Object. Why: The caption is typed there. How: This finds the composer.
+	const pngB64Str = await pngDraFun( curPagObj );                                                               // What: PNG Base64 String. Why: The picker needs a real image the browser can shrink. How: This draws one in the page.
+	const filInpObj = curPagObj.locator( 'form input[type="file"]' );                                             // What: File Input Object. Why: The photo button opens this hidden picker. How: This finds it in the composer.
+	const filValObj = { buffer : Buffer.from( pngB64Str, 'base64' ), mimeType : 'image/png', name : 'look.png' }; // What: File Value Object. Why: The picker is handed the drawn photo. How: This holds it as a file.
+	const texBoxObj = curPagObj.getByRole( 'textbox', { exact : true, name : 'Message' } );                       // What: Text Box Object. Why: The caption is typed there. How: This finds the composer.
 
 
 	await filInpObj.setInputFiles( filValObj ); // What: Photo Pick Call. Why: The member picks a photo. How: This hands the picker the drawn photo.
@@ -483,6 +485,84 @@ test( 'a picked photo is previewed, sent with its caption, shown in the chat, an
 
 
 
+test( 'a photo far up a long chat is read only once the log scrolls near it', async ( { page : curPagObj } ) => { // What: Lazy Photo Test. Why: Decrypting every kept photo as a long chat opened made it slow, so a photo waits until its message nears the log's view (Section 22). How: This sends a photo, then enough messages to leave it far above the log's view, reopens the chat, checks the photo is still waiting, then moves the log to its start and checks the photo shows.
+
+
+	await curPagObj.setViewportSize( { height : 844, width : 390 } ); // What: Viewport Call. Why: A phone's log is the shortest, so the fewest messages leave the photo far behind. How: This sizes the page as one.
+
+	await curPagObj.goto( '/' ); // What: Page Load Call. Why: The page needs the app's modules. How: This opens the app.
+
+	await groOpeFun( curPagObj ); // What: Group Open Call. Why: The test starts in a chat. How: This creates a group and opens it.
+
+
+	const pngB64Str = await pngDraFun( curPagObj );                                         // What: PNG Base64 String. Why: The picker needs a real image the browser can shrink. How: This draws one in the page.
+	const logEleObj = curPagObj.getByRole( 'log', { name : 'Messages' } );                  // What: Log Element Object. Why: The checks read the log and its photo. How: This finds the log.
+	const phoButObj = curPagObj.getByRole( 'button', { name : 'Open your photo' } );        // What: Photo Button Object. Why: A read photo shows as a button that opens it. How: This finds it by its name.
+	const texBoxObj = curPagObj.getByRole( 'textbox', { exact : true, name : 'Message' } ); // What: Text Box Object. Why: The messages are typed there. How: This finds the composer.
+
+
+	await curPagObj.locator( 'form input[type="file"]' ).setInputFiles( { buffer : Buffer.from( pngB64Str, 'base64' ), mimeType : 'image/png', name : 'far.png' } ); // What: Photo Pick Call. Why: The chat starts with a photo. How: This hands the picker the drawn photo.
+
+	await expect( async () => { // What: Send Retry Call. Why: A send just after the group is made is refused until its membership mirror catches up, keeping the photo. How: This presses Enter until the photo shows.
+
+
+		await texBoxObj.press( 'Enter' ); // What: Enter Press Call. Why: Enter sends the photo. How: This presses it.
+
+		await expect( phoButObj ).toBeVisible( { timeout : 3000 } ); // What: Photo Shown Wait. Why: The send landed once the photo shows. How: This waits up to 3 seconds for it.
+
+
+	} ).toPass(); // What: Retry Settings. Why: The mirror usually catches up within a moment. How: This retries until the photo shows or the test times out.
+
+
+
+	for ( let mesNumNum = 1; mesNumNum <= 40; mesNumNum++ ) { // What: Message Loop. Why: The photo has to end up more than a log's height above the view. How: This sends 40 messages, each once the one before has shown.
+
+
+		await texBoxObj.fill( `Message ${ mesNumNum }` ); // What: Message Fill Call. Why: Each message is told apart by its number. How: This types it.
+
+		await texBoxObj.press( 'Enter' ); // What: Enter Press Call. Why: Enter sends. How: This presses it.
+
+		await expect( logEleObj.getByRole( 'listitem' ) ).toHaveCount( mesNumNum + 1 ); // What: Message Count Assertion. Why: The next message waits for this one. How: This waits for the log to hold it beside the photo.
+
+
+	}
+
+
+
+	await curPagObj.reload(); // What: Reload Call. Why: The chat reopens from the history kept on the device, where the photo hasn't been read yet. How: This reloads the page.
+
+	await expect( logEleObj.getByRole( 'listitem' ).last() ).toContainText( 'Message 40' ); // What: Newest Shown Assertion. Why: The chat reopens at its newest message. How: This waits for it.
+
+
+	const farGapNum = await logEleObj.evaluate( ( logCurEle ) => { // What: Far Gap Number. Why: The check holds only while the photo sits more than a log's height above the view, which the message count is meant to give. How: This measures how far the first entry's bottom sits above the log's top, as a share of the log's height.
+
+
+		const firIteEle = logCurEle.querySelector( 'li' )!; // What: First Item Element. Why: The photo is the chat's first entry. How: This finds it. // What: Non-Null Note. Why: The log holds 41 entries by now. How: The ! reads it as present.
+
+
+
+		return ( logCurEle.getBoundingClientRect().top - firIteEle.getBoundingClientRect().bottom ) / logCurEle.clientHeight; // What: Gap Return. Why: Over 1 means more than a log's height away. How: This divides the gap by the log's height.
+
+
+	} );
+
+
+	expect( farGapNum ).toBeGreaterThan( 1.2 ); // What: Far Assertion. Why: The photo has to start well past the reach that loads it. How: This expects it more than 1.2 log heights up.
+
+	await curPagObj.waitForTimeout( 1000 ); // What: Settle Wait. Why: A photo read wrongly would show within a moment. How: This waits a second before checking it hasn't.
+
+	await expect( phoButObj ).toHaveCount( 0 );                      // What: Unread Assertion. Why: A photo far from view isn't read. How: This expects no photo button.
+	await expect( logEleObj ).toContainText( 'Loading the photo…' ); // What: Waiting Note Assertion. Why: The photo's message says it's on its way. How: This reads its note.
+
+	await logEleObj.press( 'Home' ); // What: Home Press Call. Why: The member scrolls back to the photo. How: This focuses the log and moves it to the top.
+
+	await expect( phoButObj ).toBeVisible(); // What: Read Assertion. Why: A photo near view is read and shown. How: This waits for its button.
+
+
+} );
+
+
+
 test( "a photo sent while an event runs can go to the event's photos instead, its caption as a message", async ( { page : curPagObj } ) => { // What: Event Photo Test. Why: While an event runs, a member can add a photo to its photos rather than the chat, by choice (Section 22). How: This plans an event under way, picks a photo, picks the event, and sends it with words, checking the photos line, the message, and that no chat photo was sent.
 
 
@@ -500,28 +580,8 @@ test( "a photo sent while an event runs can go to the event's photos instead, it
 	await expect( curPagObj.getByRole( 'heading', { level : 1, name : 'Beach Day' } ) ).toBeVisible(); // What: Group Wait. Why: The chat shows once the group has loaded. How: This waits for its heading.
 
 
-	const pngB64Str = await curPagObj.evaluate( () => { // What: PNG Base64 String. Why: The picker needs a real image the browser can shrink. How: This draws a two-color rectangle on a canvas and reads it back as a PNG.
-
-
-		const canEleObj = document.createElement( 'canvas' ); // What: Canvas Element Object. Why: The photo is drawn in the page. How: This makes a canvas off the page.
-
-
-		canEleObj.width  = 400; // What: Canvas Width Assignment. Why: The photo needs a size. How: This makes it 400px wide.
-		canEleObj.height = 300; // What: Canvas Height Assignment. Why: The photo needs a size. How: This makes it 300px tall.
-
-
-		canEleObj.getContext( '2d' )!.fillRect( 0, 0, 200, 300 ); // What: Fill Call. Why: The photo needs something in it. How: This fills its left half black. // What: Non-Null Note. Why: A new canvas always gives a 2D context the first time it's asked. How: The ! reads it as present.
-
-
-
-		return canEleObj.toDataURL( 'image/png' ).split( ',' )[ 1 ]; // What: Base64 Return. Why: The test hands the bytes to the picker. How: This returns the PNG's base64, after its data URL prefix.
-
-
-	} );
-
-
-
-	const logDivObj = curPagObj.getByRole( 'log', { name : 'Messages' } );                // What: Log Div Object. Why: The checks read the chat. How: This finds the log.
+	const pngB64Str = await pngDraFun( curPagObj );                                         // What: PNG Base64 String. Why: The picker needs a real image the browser can shrink. How: This draws one in the page.
+	const logDivObj = curPagObj.getByRole( 'log', { name : 'Messages' } );                  // What: Log Div Object. Why: The checks read the chat. How: This finds the log.
 	const texBoxObj = curPagObj.getByRole( 'textbox', { exact : true, name : 'Message' } ); // What: Text Box Object. Why: The words are typed there. How: This finds the composer.
 
 

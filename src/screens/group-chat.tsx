@@ -334,7 +334,7 @@ const useChaDatFun = ( groIdeStr : string ) : ChaDatTyp => { // What: Use Chat D
 
 // #region Components
 
-type CicProTyp = { groIdeStr : string, namStr : string, onLoaFun : () => void, onOpeFun : ( bytArr : Uint8Array< ArrayBuffer > ) => void, phoIdeStr : string }; // What: Chat Image Component Props Type. Why: A message's photo is found by its group and ID, named for its sender, and opens its viewer. How: This types ChaImaCom's props.
+type CicProTyp = { groIdeStr : string, logEleRef : React.RefObject< HTMLDivElement | null >, namStr : string, onLoaFun : () => void, onOpeFun : ( bytArr : Uint8Array< ArrayBuffer > ) => void, phoIdeStr : string }; // What: Chat Image Component Props Type. Why: A message's photo is found by its group and ID, waits until it nears the log's view, is named for its sender, and opens its viewer. How: This types ChaImaCom's props.
 
 // #region ChaImaCom
 
@@ -343,14 +343,19 @@ type CicProTyp = { groIdeStr : string, namStr : string, onLoaFun : () => void, o
  *
  * @summary
  * Renders a photo message's photo, decrypted from the copy kept on this
- * device, as a button that opens it whole. While it decrypts it says so, and
- * once the device no longer keeps it, cleared by age or by the member, or
- * never fetched, it says the photo isn't on this device.
+ * device, as a button that opens it whole. The photo is read and decrypted
+ * only once its message comes within one log's height of the log's view, so
+ * a long chat opens without decrypting every photo it keeps. Until then, and
+ * while it decrypts, it says the photo is loading, and once the device no
+ * longer keeps it, cleared by age or by the member, or never fetched, it says
+ * the photo isn't on this device.
  *
  * @author z4nta0 <https://github.com/z4nta0>
  *
  * @param props.groIdeStr - Group Identifier String: The group whose chat it
  *                          is.
+ * @param props.logEleRef - Log Element Reference: The log the message
+ *                          scrolls in, whose view decides when it loads.
  * @param props.namStr    - Name String: The sender's name, empty for the
  *                          member themselves.
  * @param props.onLoaFun  - On Load Function: Runs once the image has loaded
@@ -363,22 +368,59 @@ type CicProTyp = { groIdeStr : string, namStr : string, onLoaFun : () => void, o
  *
  * @example
  * ```tsx
- * ChaImaCom({ groIdeStr, namStr, onLoaFun, ... }) // => <ChaImaCom />
+ * ChaImaCom({ groIdeStr, logEleRef, namStr, ... }) // => <ChaImaCom />
  * ```
  *
 */
 
-function ChaImaCom ( { groIdeStr, namStr, onLoaFun, onOpeFun, phoIdeStr } : CicProTyp ) : React.JSX.Element {
+function ChaImaCom ( { groIdeStr, logEleRef, namStr, onLoaFun, onOpeFun, phoIdeStr } : CicProTyp ) : React.JSX.Element {
 
 
-	const [ phoBytArr, setPhoBytArr ] = useState< Uint8Array< ArrayBuffer > | null | undefined >( undefined ); // What: Photo Bytes Array And Setter. Why: The photo shows once decrypted, or a note once it's known to be gone. How: This holds the bytes, null when the device doesn't keep it, and undefined while it decrypts.
+	const [ neaVieBoo, setNeaVieBoo ] = useState( false );                                                     // What: Near View Boolean And Setter. Why: A photo far from the log's view isn't read yet. How: This turns true once its message comes near, and stays true.
+	const [ phoBytArr, setPhoBytArr ] = useState< Uint8Array< ArrayBuffer > | null | undefined >( undefined ); // What: Photo Bytes Array And Setter. Why: The photo shows once decrypted, or a note once it's known to be gone. How: This holds the bytes, null when the device doesn't keep it, and undefined while it waits or decrypts.
+
+
+	const notParRef = useRef< HTMLParagraphElement >( null ); // What: Note Paragraph Reference. Why: The loading note is what nears the log's view. How: This holds its element.
 
 
 	const phoUrlObj = useBytUrlFun( phoBytArr ?? null ); // What: Photo URL Object. Why: The image shows the photo by address. How: This makes one for its bytes, null until then.
 
 
 
-	useEffect( () => { // What: Photo Load Effect. Why: The photo is read from the device as the message shows. How: This decrypts it, keeping the result while the message is shown, and logs a failure as a photo not kept.
+	useEffect( () => { // What: Near View Effect. Why: Decrypting every kept photo as a long chat opens made it slow, so a photo waits until its message nears the log's view (Section 22). How: This watches the loading note against the log, grown by one log's height above and below, and marks the photo near once it's seen, stopping there.
+
+
+		const logCurEle = logEleRef.current; // What: Log Current Element. Why: The note nears view inside the log, which scrolls on its own. How: This reads the log.
+		const notCurEle = notParRef.current; // What: Note Current Element. Why: The watch follows the note. How: This reads it.
+
+
+		if ( neaVieBoo || notCurEle === null ) return; // What: Settled Guard. Why: A photo already near, or with no note, needs no watch. How: This returns.
+
+
+
+		if ( logCurEle === null || typeof IntersectionObserver === 'undefined' ) { setNeaVieBoo( true ); return; } // What: Fallback Guard. Why: Without a log or a watcher to wait on, the photo shouldn't stay unread. How: This marks it near at once.
+
+
+
+		const intObsObj = new IntersectionObserver( ( entObsArr ) => { if ( entObsArr.some( ( entObsObj ) => entObsObj.isIntersecting ) ) setNeaVieBoo( true ); }, { root : logCurEle, rootMargin : '100% 0px' } ); // What: Intersection Observer Object. Why: The photo starts loading a log's height before it scrolls into view, so it's usually ready on arrival. How: This marks it near once the note is within one log's height of the log's view.
+
+
+		intObsObj.observe( notCurEle ); // What: Observe Call. Why: The watch starts on the note. How: This observes it.
+
+
+
+		return () => intObsObj.disconnect(); // What: Cleanup Return. Why: The watch ends once the photo is near or the message goes. How: This disconnects it.
+
+
+	}, [ logEleRef, neaVieBoo ] ); // What: Effect Dependency Array. Why: The watch starts once and ends when the photo is near. How: logEleRef names the log, and neaVieBoo turning true ends it.
+
+
+
+	useEffect( () => { // What: Photo Load Effect. Why: The photo is read from the device once its message nears the log's view. How: This decrypts it, keeping the result while the message is shown, and logs a failure as a photo not kept.
+
+
+		if ( !neaVieBoo ) return; // What: Far Guard. Why: A photo far from view waits. How: This returns until it's near.
+
 
 
 		let actValBoo = true; // What: Active Value Boolean. Why: A read finishing after the message is gone mustn't change it. How: This is true until the cleanup runs.
@@ -391,7 +433,7 @@ function ChaImaCom ( { groIdeStr, namStr, onLoaFun, onOpeFun, phoIdeStr } : CicP
 		return () => { actValBoo = false; }; // What: Cleanup Return. Why: Late reads mustn't land. How: This marks the message gone.
 
 
-	}, [ groIdeStr, phoIdeStr ] ); // What: Effect Dependency Array. Why: Each photo is read once. How: groIdeStr and phoIdeStr name it.
+	}, [ groIdeStr, neaVieBoo, phoIdeStr ] ); // What: Effect Dependency Array. Why: Each photo is read once, when it nears view. How: groIdeStr and phoIdeStr name it, and neaVieBoo turning true starts the read.
 
 
 
@@ -399,7 +441,17 @@ function ChaImaCom ( { groIdeStr, namStr, onLoaFun, onOpeFun, phoIdeStr } : CicP
 
 
 
-	if ( phoBytArr === undefined || phoUrlObj?.bytArr !== phoBytArr ) return <p className={ cssModObj.mesNotPar }>Loading the photo…</p>; // What: Loading Return. Why: The photo takes a moment to decrypt and get its address. How: This says it's on its way.
+	if ( phoBytArr === undefined || phoUrlObj?.bytArr !== phoBytArr ) return ( // What: Loading Return. Why: The photo waits to near view, then takes a moment to decrypt and get its address. How: This says it's on its way.
+
+
+		<p
+			ref={ notParRef }
+
+			className={ cssModObj.mesNotPar }
+		>Loading the photo…</p> // What: Message Note Paragraph Element. Why: The member should know the photo is coming, and the note is what nears the log's view. How: This says it's loading, watched against the log.
+
+
+	);
 
 
 
@@ -537,6 +589,8 @@ type GccProTyp = { groIdeStr : string, groNamStr : string, ownBoo : boolean }; /
  *
  * @param props.groIdeStr - Group Identifier String: The group whose chat it
  *                          is.
+ * @param props.logEleRef - Log Element Reference: The log the message
+ *                          scrolls in, whose view decides when it loads.
  * @param props.groNamStr - Group Name String: The group's name, shown in the
  *                          composer's hint.
  * @param props.ownBoo    - Owner Boolean: Whether the member owns the
@@ -966,6 +1020,7 @@ function GroChaCom ( { groIdeStr, groNamStr, ownBoo } : GccProTyp ) : React.JSX.
 
 											<ChaImaCom
 												groIdeStr={ groIdeStr }
+												logEleRef={ logEleRef }
 												namStr={ ownMesBoo ? '' : senNamStr }
 												phoIdeStr={ imgDetObj.phoIdeStr }
 
