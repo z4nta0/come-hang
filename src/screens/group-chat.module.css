@@ -588,7 +588,7 @@
 
 }
 
-.mesNotPar { /* What: Message Note Paragraph. Why: A photo still decrypting, or no longer on the device, says so inside its bubble, quieter than a message. How: This pads it as a message's words are, in italics. */
+.mesNotPar { /* What: Message Note Paragraph. Why: A photo still waiting to near view or decrypting, or no longer on the device, says so inside its bubble, quieter than a message. How: This pads it as a message's words are, in italics. */
 
 
 	font-style : italic;

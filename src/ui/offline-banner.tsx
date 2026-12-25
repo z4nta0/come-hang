@@ -6,10 +6,12 @@
 import cssModObj from './offline-banner.module.css'; // What: CSS Module Object. Why: The banner is styled in its own module, whose class names Vite hashes. How: Every element reads its class from this object.
 
 
-import { useLayoutEffect } from 'react';            // What: Use Layout Effect. Why: The screen below makes room for the banner before it's drawn. How: This measures the banner after each change of size, before paint.
-import { useLinBooFun    } from './online.ts';      // What: Use Link Boolean Function. Why: The banner also shows while the chat can't connect. How: This follows the chat's connection.
-import { useOnlBooFun    } from './online.ts';      // What: Use Online Boolean Function. Why: The banner shows while the device is offline. How: This follows the connection.
-import { useRef          } from 'react';            // What: Use Reference. Why: The banner's height is measured. How: This holds its element.
+import { ButBasCom       } from './button.tsx';          // What: Button Base Component. Why: The Reload action is the app's shared main button. How: This draws it.
+import { relNowFun       } from '../platform/update.ts'; // What: Reload Now Function. Why: A reload is a quick way to try the connection again. How: The Reload button calls it.
+import { useLayoutEffect } from 'react';                 // What: Use Layout Effect. Why: The screen below makes room for the banner before it's drawn. How: This measures the banner after each change of size, before paint.
+import { useLinBooFun    } from './online.ts';           // What: Use Link Boolean Function. Why: The banner also shows while the chat can't connect. How: This follows the chat's connection.
+import { useOnlBooFun    } from './online.ts';           // What: Use Online Boolean Function. Why: The banner shows while the device is offline. How: This follows the connection.
+import { useRef          } from 'react';                 // What: Use Reference. Why: The banner's height is measured. How: This holds its element.
 
 // #endregion Imports
 
@@ -23,9 +25,10 @@ import { useRef          } from 'react';            // What: Use Reference. Why:
  * Section 14), saying what still works: what's on the device still shows,
  * and messages send once the device is back online. While the device is
  * online but the chat can't reach its database, it says that instead, and
- * that messages send once the chat is back. It's a status region
- * that's always in the page and empty while online, so a screen reader hears
- * the change, and it shares its height with the screens through the
+ * that messages send once the chat is back. Either way a Reload button beside
+ * the words tries the connection again by reloading the app. It's a status
+ * region that's always in the page and empty while online, so a screen reader
+ * hears the change, and it shares its height with the screens through the
  * `--off-ban-hei` custom property on the body, so a screen exactly the
  * window's height can make room for it.
  *
@@ -47,11 +50,10 @@ import { useRef          } from 'react';            // What: Use Reference. Why:
  * OffBanCom = Offline Banner Component
  *
  * @summary
- * Renders the offline status region, holding the banner's words while the
- * device is offline or the chat can't connect, and empty otherwise, and
- * keeps the body's
- * `--off-ban-hei` at its height, 0 while it's empty, removing the property
- * when it goes.
+ * Renders the offline status region, holding the banner's words and a Reload
+ * button while the device is offline or the chat can't connect, and empty
+ * otherwise, and keeps the body's `--off-ban-hei` at its height, 0 while it's
+ * empty, removing the property when it goes.
  *
  * @author z4nta0 <https://github.com/z4nta0>
  *
@@ -69,9 +71,10 @@ import { useRef          } from 'react';            // What: Use Reference. Why:
 function OffBanCom () : React.JSX.Element {
 
 
-	const banEleRef = useRef< HTMLParagraphElement >( null ); // What: Banner Element Reference. Why: The banner's height is measured. How: This holds its paragraph.
-	const linValBoo = useLinBooFun();                         // What: Link Value Boolean. Why: The banner speaks while the chat can't connect. How: This reads the chat's connection.
-	const onlValBoo = useOnlBooFun();                         // What: Online Value Boolean. Why: The banner speaks while offline. How: This reads the connection.
+	const banEleRef = useRef< HTMLDivElement >( null ); // What: Banner Element Reference. Why: The banner's height is measured. How: This holds its region.
+	const linValBoo = useLinBooFun();                   // What: Link Value Boolean. Why: The banner speaks while the chat can't connect. How: This reads the chat's connection.
+	const onlValBoo = useOnlBooFun();                   // What: Online Value Boolean. Why: The banner speaks while offline. How: This reads the connection.
+	const banTexStr = !onlValBoo ? "You're offline. What's on this device still shows, and your messages will send once you're back online." : linValBoo ? '' : "The chat can't connect right now. What's on this device still shows, and your messages will send once it's back."; // What: Banner Text String. Why: The banner speaks while offline, and while online but the chat can't connect. How: This holds the offline words, else the chat's words when it can't connect, else nothing.
 
 
 
@@ -110,13 +113,35 @@ function OffBanCom () : React.JSX.Element {
 	return (
 
 
-		<p
+		<div
 			ref={ banEleRef }
 
-			className={ cssModObj.offBanPar }
+			className={ cssModObj.offBanDiv }
 
 			role='status'
-		>{ !onlValBoo ? "You're offline. What's on this device still shows, and your messages will send once you're back online." : linValBoo ? '' : "The chat can't connect right now. What's on this device still shows, and your messages will send once it's back." }{ /* What: Banner Words Check. Why: The banner speaks while offline, and while online but the chat can't connect. How: This shows the offline words, else the chat's words when it can't connect, else nothing. */ }</p> // What: Offline Banner Paragraph Element. Why: Someone offline, or whose chat can't connect, should know what still works, and a screen reader should hear it. How: This is a status region in the warning colors, empty while all is well.
+		>{ /* What: Offline Banner Div Element. Why: Someone offline, or whose chat can't connect, should know what still works, and a screen reader should hear it. How: This is a status region in the warning colors, empty while all is well. */ }
+
+
+			{ banTexStr !== '' && ( // What: Banner Shown Check. Why: The words and button show only while something's wrong. How: This renders them while banTexStr holds words.
+
+
+				<>{ /* What: Banner Fragment. Why: The words and the button sit side by side in the band. How: This groups them without adding a wrapper element. */ }
+
+
+					<p className={ cssModObj.offMesPar }>{ banTexStr }</p>{ /* What: Offline Message Paragraph Element. Why: The banner says what still works. How: This shows its words. */ }
+
+
+
+					<ButBasCom onClick={ relNowFun }>Reload</ButBasCom>{ /* What: Button Base Component. Why: A slow or dropped connection sometimes needs a fresh start, which the app opens offline too. How: This reloads the page when pressed. */ }
+
+
+				</>
+
+
+			) }
+
+
+		</div>
 
 
 	);
