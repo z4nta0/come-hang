@@ -30,6 +30,7 @@ import type { RulesTestEnvironment } from '@firebase/rules-unit-testing'; // Wha
  * composer sends on Enter, keeps a Shift+Enter line break, and clears itself,
  * a chat longer than its log opens at the newest message and reads back to
  * the first, a photo far up a long chat waits until the log nears it, a
+ * long chat draws its earlier messages as the log nears its top, a
  * message with characters the chat refuses is announced and kept, and the
  * group's next event is pinned above the chat.
  *
@@ -557,6 +558,96 @@ test( 'a photo far up a long chat is read only once the log scrolls near it', as
 	await logEleObj.press( 'Home' ); // What: Home Press Call. Why: The member scrolls back to the photo. How: This focuses the log and moves it to the top.
 
 	await expect( phoButObj ).toBeVisible(); // What: Read Assertion. Why: A photo near view is read and shown. How: This waits for its button.
+
+
+} );
+
+
+
+test( 'a long chat draws its newest messages first and earlier ones as the log nears its top, holding its place', async ( { page : curPagObj } ) => { // What: Earlier Messages Test. Why: Drawing a long chat's every message as it opened made it slow, so the log draws its newest 50 and a page more as it nears its top (Section 22). How: This sends 70 messages, reopens the chat, checks only 50 are drawn, then scrolls to the top and checks the rest arrive with the message in view left where it was.
+
+
+	await curPagObj.setViewportSize( { height : 844, width : 390 } ); // What: Viewport Call. Why: A phone's log is the shortest, so the oldest drawn message starts far from view. How: This sizes the page as one.
+
+	await curPagObj.goto( '/' ); // What: Page Load Call. Why: The page needs the app's modules. How: This opens the app.
+
+	await groOpeFun( curPagObj ); // What: Group Open Call. Why: The test starts in a chat. How: This creates a group and opens it.
+
+
+	const logEleObj = curPagObj.getByRole( 'log', { name : 'Messages' } );                  // What: Log Element Object. Why: The checks read the log's entries. How: This finds the log.
+	const texBoxObj = curPagObj.getByRole( 'textbox', { exact : true, name : 'Message' } ); // What: Text Box Object. Why: The messages are typed there. How: This finds the composer.
+
+
+
+	await expect( async () => { // What: Send Retry Call. Why: A send just after the group is made is refused until its membership mirror catches up, keeping the text. How: This presses Enter until the first message shows.
+
+
+		await texBoxObj.fill( 'Message 1' ); // What: First Fill Call. Why: The first message opens the chat. How: This types it, again after a refused send.
+
+		await texBoxObj.press( 'Enter' ); // What: Enter Press Call. Why: Enter sends. How: This presses it.
+
+		await expect( logEleObj.getByRole( 'listitem' ) ).toHaveCount( 1, { timeout : 3000 } ); // What: First Shown Wait. Why: The send landed once the message shows. How: This waits up to 3 seconds for it.
+
+
+	} ).toPass(); // What: Retry Settings. Why: The mirror usually catches up within a moment. How: This retries until the message shows or the test times out.
+
+
+
+	for ( let mesNumNum = 2; mesNumNum <= 70; mesNumNum++ ) { // What: Message Loop. Why: The chat needs more messages than the log draws at first. How: This sends 69 more, each once the one before has shown.
+
+
+		await texBoxObj.fill( `Message ${ mesNumNum }` ); // What: Message Fill Call. Why: Each message is told apart by its number. How: This types it.
+
+		await texBoxObj.press( 'Enter' ); // What: Enter Press Call. Why: Enter sends. How: This presses it.
+
+		await expect( logEleObj.getByRole( 'listitem' ).last() ).toContainText( `Message ${ mesNumNum }` ); // What: Message Shown Assertion. Why: The next message waits for this one. How: This waits for the log's last entry to hold it.
+
+
+	}
+
+
+
+	await curPagObj.reload(); // What: Reload Call. Why: The chat reopens from the history kept on the device. How: This reloads the page.
+
+	await expect( logEleObj.getByRole( 'listitem' ).last() ).toContainText( 'Message 70' ); // What: Newest Shown Assertion. Why: The chat reopens at its newest message. How: This waits for it.
+
+	await curPagObj.waitForTimeout( 1000 ); // What: Settle Wait. Why: Earlier messages drawn wrongly would arrive within a moment. How: This waits a second before counting.
+
+	await expect( logEleObj.getByRole( 'listitem' ) ).toHaveCount( 50 );                    // What: First Page Assertion. Why: A long chat opens with its newest 50 drawn. How: This counts the log's entries.
+	await expect( logEleObj.getByRole( 'listitem' ).first() ).toContainText( 'Message 21' ); // What: Oldest Drawn Assertion. Why: The 50 drawn are the newest. How: This reads the first entry.
+
+
+	const ancTopNum = await logEleObj.evaluate( ( logCurEle ) => { // What: Anchor Top Number. Why: The message in view has to stay put once earlier ones are drawn above it. How: This scrolls the log to its top and notes where the 30th message sits, before the watch can answer.
+
+
+		logCurEle.scrollTop = 0; // What: Scroll Assignment. Why: The member scrolls up to the oldest drawn message, where none of the three engines' scroll anchoring holds the view (measured 2026-12-24). How: This moves the log to its top.
+
+
+
+		return [ ...logCurEle.querySelectorAll( 'li' ) ].find( ( iteCurEle ) => iteCurEle.textContent.includes( 'Message 30' ) )!.getBoundingClientRect().top; // What: Top Return. Why: The message's place is compared afterward. How: This returns its top on the screen. // What: Non-Null Note. Why: Messages 21 to 70 are drawn. How: The ! reads it as present.
+
+
+	} );
+
+
+	await expect( logEleObj.getByRole( 'listitem' ) ).toHaveCount( 70 );                   // What: Earlier Page Assertion. Why: The log nearing its top draws the rest. How: This waits for every entry.
+	await expect( logEleObj.getByRole( 'listitem' ).first() ).toContainText( 'Message 1' ); // What: Oldest Shown Assertion. Why: The first message is drawn again. How: This reads the first entry.
+
+
+	const newTopNum = await logEleObj.evaluate( async ( logCurEle ) => { // What: New Top Number. Why: The message's place is read once the page has settled. How: This waits two frames and returns the 30th message's top.
+
+
+		await new Promise( ( resProFun ) => requestAnimationFrame( () => requestAnimationFrame( resProFun ) ) ); // What: Two Frame Wait. Why: Any correction lands within a frame. How: This waits two animation frames.
+
+
+
+		return [ ...logCurEle.querySelectorAll( 'li' ) ].find( ( iteCurEle ) => iteCurEle.textContent.includes( 'Message 30' ) )!.getBoundingClientRect().top; // What: Top Return. Why: The place is compared with the earlier one. How: This returns its top on the screen. // What: Non-Null Note. Why: Every message is drawn. How: The ! reads it as present.
+
+
+	} );
+
+
+	expect( Math.abs( newTopNum - ancTopNum ) ).toBeLessThan( 2 ); // What: Held Place Assertion. Why: Earlier messages drawn above mustn't move the one in view. How: This expects its top within a pixel or so of where it was.
 
 
 } );
