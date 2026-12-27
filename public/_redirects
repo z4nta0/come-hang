@@ -9,5 +9,10 @@
 
 
 
+# What: Well-Known Folder Rule. Why: Tools look for machine-read files in /.well-known/, such as the agent manifest PageSpeed asks for at ard.json, and the app serves none, so the fallback below would answer with the app's page, which they read as a broken file. How: This answers every address in the folder with a 404 status, serving the app's page, which replaces the address with the root, while a real file put there later is still served first.
+/.well-known/*    /index.html   404
+
+
+
 # What: Single Page App Fallback Rule. Why: The site routes every page in the browser through React Router and has no server routes, so any path without a file of its own has to load the one page. How: This rewrites every such path to index.html with a 200 status rather than redirecting, while real files keep being served first.
 /*    /index.html   200

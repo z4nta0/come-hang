@@ -3,11 +3,12 @@
 
 // #region Imports
 
-import { chromium      } from '@playwright/test'; // What: Chromium. Why: The screens are captured in a real browser, through the app itself. How: This launches Playwright's Chromium.
-import { createServer  } from 'vite';             // What: Create Server. Why: The app runs from its dev server against the emulators. How: This starts one from the project's config.
-import { fileURLToPath } from 'node:url';         // What: File URL To Path. Why: The output folder is resolved from this script's own location. How: This turns a file URL into a path.
-import { mkdirSync     } from 'node:fs';          // What: Make Directory Sync. Why: The output folder may not exist yet. How: This creates it.
-import { writeFileSync } from 'node:fs';          // What: Write File Sync. Why: Each finished image is saved. How: This writes its bytes.
+import { chromium      } from '@playwright/test';                         // What: Chromium. Why: The screens are captured in a real browser, through the app itself. How: This launches Playwright's Chromium.
+import { createServer  } from 'vite';                                     // What: Create Server. Why: The app runs from its dev server against the emulators. How: This starts one from the project's config.
+import { fileURLToPath } from 'node:url';                                 // What: File URL To Path. Why: The output folder is resolved from this script's own location. How: This turns a file URL into a path.
+import { mkdirSync     } from 'node:fs';                                  // What: Make Directory Sync. Why: The output folder may not exist yet. How: This creates it.
+import { SHO_WID_ARR   } from '../../src/screens/landing/shot-widths.ts'; // What: Shot Width Array. Why: Each screen is saved at the widths the landing page offers. How: This reads the shared list.
+import { writeFileSync } from 'node:fs';                                  // What: Write File Sync. Why: Each finished image is saved. How: This writes its bytes.
 
 
 import type { BrowserContext } from '@playwright/test'; // What: Browser Context. Why: Each member acts from a device of their own. How: This types one.
@@ -22,18 +23,18 @@ import type { Page           } from '@playwright/test'; // What: Page. Why: Each
  * render.mts = Landing Screenshots Renderer
  *
  * @summary
- * Rebuilds the app screenshots the landing page shows (ARCHITECTURE.md
- * Section 14), from a demo group built through the app's own functions in
- * the Emulator Suite, which npm run screenshots starts around it. Five
- * members, each in a browser context of their own, form "Lake Weekend":
- * Alex starts it and lets the others in, plans "Lake day" for Saturday with
- * a partly claimed bring-list and "Game night" after it, and everyone chats.
- * Alex's phone is then captured at the chat, the Events section, and the
- * event's sheet with its bring-list. Last, "Lake day" moves to start within
- * the hour so location sharing opens, the others share from around Miller's
- * Cove, one arrived and one on the way, and Alex's Map is captured. Each
- * screen is captured in light and dark at a phone's width and saved as WebP
- * beside the landing page. Run it whenever the app's screens change.
+ * Rebuilds the app screenshots the landing page shows (ARCHITECTURE.md Section
+ * 14), from a demo group built through the app's own functions in the Emulator
+ * Suite, which npm run screenshots starts around it. Five members, each in a
+ * browser context of their own, form "Lake Weekend": Alex starts it and lets
+ * the others in, plans "Lake day" for Saturday with a partly claimed
+ * bring-list and "Game night" after it, and everyone chats. Alex's phone is
+ * then captured at the chat, the Events section, and the event's sheet with
+ * its bring-list. Last, "Lake day" moves to start within the hour so location
+ * sharing opens, the others share from around Miller's Cove, one arrived and
+ * one on the way, and Alex's Map is captured. Each screen is captured in light
+ * and dark at a phone's width and saved as WebP beside the landing page, at
+ * each width the page offers. Run it whenever the app's screens change.
  *
  * Sections:
  *  - Types
@@ -155,28 +156,29 @@ const senRetFun = async ( pagValObj : Page, groIdeStr : string, mesTexStr : stri
  * webEncFun = WebP Encode Function
  *
  * @summary
- * Turns a PNG capture into a lossy WebP through Chromium's canvas, so no
- * image library is needed. The encoding runs in the page given, which has to
- * be open on any address.
+ * Turns a PNG capture into a lossy WebP at the width given, scaled to keep
+ * its shape, through Chromium's canvas, so no image library is needed. The
+ * encoding runs in the page given, which has to be open on any address.
  *
  * @author z4nta0 <https://github.com/z4nta0>
  *
  * @param encPagObj - Encode Page Object: A page to draw in.
  * @param pngBufObj - PNG Buffer Object: The capture.
+ * @param widValNum - Width Value Number: The image's width in pixels.
  *
  * @returns A promise that resolves with the WebP's bytes.
  *
  * @example
  * ```ts
- * webEncFun(encPagObj, pngBufObj) // => Buffer
+ * webEncFun(encPagObj, pngBufObj, 280) // => Buffer
  * ```
  *
 */
 
-const webEncFun = async ( encPagObj : Page, pngBufObj : Buffer ) : Promise< Buffer > => { // What: WebP Encode Function. Why: The landing page ships WebP, per the images rule. How: This draws the PNG on a canvas and reads it back as WebP.
+const webEncFun = async ( encPagObj : Page, pngBufObj : Buffer, widValNum : number ) : Promise< Buffer > => { // What: WebP Encode Function. Why: The landing page ships WebP at several widths, per the images rule. How: This draws the PNG on a canvas at the width and reads it back as WebP.
 
 
-	const webB64Str = await encPagObj.evaluate( async ( [ pngB64Str, quaValNum ] ) => { // What: WebP Base64 String. Why: The encoded image comes back from the page as text. How: This draws the capture and exports it.
+	const webB64Str = await encPagObj.evaluate( async ( [ pngB64Str, quaValNum, canWidNum ] ) => { // What: WebP Base64 String. Why: The encoded image comes back from the page as text. How: This draws the capture and exports it.
 
 
 		const imaValObj = new Image(); // What: Image Value Object. Why: The capture is drawn from an image. How: This creates one.
@@ -190,17 +192,23 @@ const webEncFun = async ( encPagObj : Page, pngBufObj : Buffer ) : Promise< Buff
 		const canValEle = document.createElement( 'canvas' ); // What: Canvas Value Element. Why: The canvas encodes WebP. How: This creates one.
 
 
-		canValEle.height = imaValObj.naturalHeight; // What: Canvas Height Assignment. Why: The image keeps its size. How: This matches its height.
-		canValEle.width  = imaValObj.naturalWidth;  // What: Canvas Width Assignment. Why: The image keeps its size. How: This matches its width.
+		canValEle.height = Math.round( imaValObj.naturalHeight * canWidNum / imaValObj.naturalWidth ); // What: Canvas Height Assignment. Why: The image keeps its shape. How: This scales its height with its width.
+		canValEle.width  = canWidNum;                                                                   // What: Canvas Width Assignment. Why: Each copy has its own width. How: This sets it.
 
-		canValEle.getContext( '2d' )!.drawImage( imaValObj, 0, 0 ); // What: Draw Call. Why: The canvas holds the capture. How: This draws it at full size. // What: Non-Null Note. Why: A canvas always has a 2D context. How: The ! says it's there.
+
+		const conDraObj = canValEle.getContext( '2d' )!; // What: Context Drawing Object. Why: The capture is drawn through it. How: This reads the canvas's 2D context. // What: Non-Null Note. Why: A canvas always has a 2D context. How: The ! says it's there.
+
+
+		conDraObj.imageSmoothingQuality = 'high'; // What: Smoothing Quality Assignment. Why: A smaller copy should stay crisp. How: This asks for the best scaling.
+
+		conDraObj.drawImage( imaValObj, 0, 0, canValEle.width, canValEle.height ); // What: Draw Call. Why: The canvas holds the capture. How: This draws it scaled to the canvas.
 
 
 
 		return canValEle.toDataURL( 'image/webp', quaValNum ).split( ',' )[ 1 ]; // What: WebP Return. Why: The bytes go back to the script. How: This exports WebP and returns its base64.
 
 
-	}, [ pngBufObj.toString( 'base64' ), WEB_QUA_NUM ] as const ); // What: Encode Arguments. Why: The page can't read the script's variables. How: This passes the capture and the quality. // What: Type Assertion Note. Why: The arguments have to keep their order. How: The as const keeps them a tuple.
+	}, [ pngBufObj.toString( 'base64' ), WEB_QUA_NUM, widValNum ] as const ); // What: Encode Arguments. Why: The page can't read the script's variables. How: This passes the capture, the quality, and the width. // What: Type Assertion Note. Why: The arguments have to keep their order. How: The as const keeps them a tuple.
 
 
 
@@ -342,8 +350,9 @@ const encPagObj = await broInsObj.newPage(); // What: Encode Page Object. Why: T
  *
  * @summary
  * Captures Alex's screen in light and then dark, once the given element
- * shows and the screen has settled, and saves each as `<name>-light.webp` and
- * `<name>-dark.webp`, logging each file and its size.
+ * shows and the screen has settled, and saves each at every width the
+ * landing page offers, as `<name>-light-<width>.webp` and
+ * `<name>-dark-<width>.webp`, logging each file and its size.
  *
  * @author z4nta0 <https://github.com/z4nta0>
  *
@@ -379,13 +388,23 @@ const capSavFun = async ( namValStr : string, waiLocObj : Locator ) : Promise< v
 		await alePagObj.waitForTimeout( 600 ); // What: Settle Wait. Why: Colors and fonts settle after the change. How: This waits a moment.
 
 
-		const webBytObj = await webEncFun( encPagObj, await alePagObj.screenshot() ); // What: WebP Bytes Object. Why: The landing page ships WebP. How: This captures the screen and encodes it.
-		const outPatStr = `${ OUT_DIR_STR }${ namValStr }-${ schValStr }.webp`;        // What: Output Path String. Why: Each screen and scheme has its own file. How: This names it.
+		const pngBufObj = await alePagObj.screenshot(); // What: PNG Buffer Object. Why: Every width is scaled from one capture. How: This captures the screen.
 
 
-		writeFileSync( outPatStr, webBytObj ); // What: Write Call. Why: The landing page imports the file. How: This saves it.
 
-		console.log( `Wrote ${ outPatStr } (${ webBytObj.length.toLocaleString( 'en-US' ) } bytes).` ); // What: Result Log Call. Why: The run should say what it wrote. How: This prints the path and size.
+		for ( const widValNum of SHO_WID_ARR ) { // What: Width Loop. Why: The landing page offers each screen at several widths, so a phone loads only what it shows. How: This encodes and saves each.
+
+
+			const webBytObj = await webEncFun( encPagObj, pngBufObj, widValNum );                   // What: WebP Bytes Object. Why: The landing page ships WebP. How: This encodes the capture at the width.
+			const outPatStr = `${ OUT_DIR_STR }${ namValStr }-${ schValStr }-${ widValNum }.webp`; // What: Output Path String. Why: Each screen, scheme, and width has its own file. How: This names it.
+
+
+			writeFileSync( outPatStr, webBytObj ); // What: Write Call. Why: The landing page imports the file. How: This saves it.
+
+			console.log( `Wrote ${ outPatStr } (${ webBytObj.length.toLocaleString( 'en-US' ) } bytes).` ); // What: Result Log Call. Why: The run should say what it wrote. How: This prints the path and size.
+
+
+		}
 
 
 	}

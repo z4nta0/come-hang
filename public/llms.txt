@@ -1,0 +1,11 @@
+# Come Hang
+
+> Plan get-togethers with your group in one place: chat, set the date, see who's bringing what, and find each other on the day. Come Hang is an installable web app, free to use, with an optional one-time upgrade.
+
+A group shares a chat, events with their time and place, a bring-list where people claim what they'll bring, and the photos from each event. On the day of an event, members can choose to share their location, so everyone can see who's on the way and who's arrived. Messages, events, bring-lists, names, and locations are encrypted on the device before they're sent, and messages are deleted from the server once everyone has them. There's no account to create: people join a group through an invite link that a member approves, and can link a Google account to get their groups back on a new device. The upgrade raises how many groups someone can start and how many people and photos they hold.
+
+## Pages
+
+- [Come Hang](https://comehang.app/): The app itself, which opens to an introduction until you start or join a group.
+- [Privacy Policy](https://comehang.app/privacy): What the app keeps, where it stays, and what it shares.
+- [Terms of Service](https://comehang.app/terms): The terms for using the app and buying the upgrade.

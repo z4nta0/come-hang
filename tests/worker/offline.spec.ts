@@ -18,8 +18,9 @@ import { test   } from '@playwright/test'; // What: Test. Why: The worker's cach
  * preview server serves, in whichever engine the project runs: it registers
  * on the first visit, controls the page from the next load, and opens the
  * app with no connection, at its root and at an address the app answers
- * without a file of its own, and a new version takes over while the app is
- * still open.
+ * without a file of its own, while it leaves the crawler files and the
+ * well-known folder to the network, and a new version takes over while the
+ * app is still open.
  *
  * @author z4nta0 <https://github.com/z4nta0>
  *
@@ -51,6 +52,40 @@ test( 'the service worker takes over and opens the app without a connection', as
 
 	await expect( page.getByRole( 'heading', { level : 1 } ) ).toHaveText( 'Plans made. Fun had. Memories created.' ); // What: Offline Unknown Check. Why: The worker served the app's page, which replaces the address with its root. How: This waits for the landing page's headline.
 	await expect( page ).toHaveURL( '/' );                                                                             // What: Root Address Check. Why: The app keeps no address it doesn't use. How: This waits for the root.
+
+
+} );
+
+
+
+test( 'the service worker passes the crawler files and the well-known folder to the network', async ( { page } ) => { // What: Navigation Denylist Test. Why: The worker answers page requests with the app, so an installed visitor or a tool opening llms.txt, robots.txt, sitemap.xml, or a well-known address would get the app instead. How: This lets the worker take over, opens each address, and checks the worker left each answer to the network, and that llms.txt arrives as itself.
+
+
+	await page.goto( '/' ); // What: First Visit. Why: The first visit installs the worker. How: This opens the app.
+
+	await page.evaluate( async () => { await navigator.serviceWorker.ready; } ); // What: Ready Wait. Why: The worker is ready once active. How: This waits for it.
+
+	await page.reload(); // What: Online Reload. Why: A worker controls a page from its next load. How: This reloads.
+
+	expect( await page.evaluate( () => navigator.serviceWorker.controller !== null ) ).toBe( true ); // What: Control Check. Why: The worker would answer the visits below. How: This expects a controller.
+
+
+	for ( const adrValStr of [ '/llms.txt', '/robots.txt', '/sitemap.xml', '/.well-known/ard.json' ] ) { // What: Address Loop. Why: Each machine-read address should skip the worker's app page. How: This visits each.
+
+
+		const resValObj = await page.goto( adrValStr ); // What: Response Value Object. Why: The response says who answered it. How: This opens the address.
+
+
+		expect( resValObj?.fromServiceWorker() ).toBe( false ); // What: Network Answer Check. Why: The worker should have left the address alone. How: This expects a response from the network.
+
+
+	}
+
+
+
+	await page.goto( '/llms.txt' ); // What: Summary Visit. Why: The file should arrive as itself. How: This opens it.
+
+	await expect( page.locator( 'body' ) ).toContainText( '# Come Hang' ); // What: Summary Text Check. Why: The app's page would say something else. How: This waits for the file's title line.
 
 
 } );

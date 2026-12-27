@@ -31,6 +31,9 @@
 # geolocation and the screen wake lock to this origin alone, for sharing a
 # location on an event day with the screen kept on.
 #
+# A last block lets browsers keep the build's assets for a year, since each
+# one's name changes whenever its contents do.
+#
 # @author z4nta0 <https://github.com/z4nta0>
 
 # What: Security Headers Rule. Why: Every response should refuse framing, sniffing, plain HTTP, referrer leaks to other sites, unused browser features, and anything loaded from another origin but its own Firebase project. How: This applies the Content-Security-Policy, its project's placeholders filled in by the build, the permissions and referrer policies, HSTS, a nosniff content type, and a deny on framing to every path.
@@ -47,3 +50,9 @@
 # What: Manifest Content Type Rule. Why: Netlify serves a .webmanifest file as application/octet-stream, which Chrome tolerates but Firefox and some install paths reject, as ease-my-life found. How: This sends the manifest with its own type.
 /manifest.webmanifest
 	Content-Type: application/manifest+json
+
+
+
+# What: Asset Caching Rule. Why: Each file Vite builds into /assets/ carries a hash of its contents in its name, so a changed file always gets a new address, and a browser that keeps a stored copy can reuse it without asking. How: This lets browsers and Cloudflare keep each asset for a year without checking back.
+/assets/*
+	Cache-Control: public, max-age=31536000, immutable

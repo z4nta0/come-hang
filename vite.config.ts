@@ -272,9 +272,19 @@ const depWriFun = () : Plugin => { // What: Deploy Write Function. Why: Each env
 const VIT_CON_OBJ = defineConfig({ // What: Vite Config Object. Why: Vite reads its whole configuration from this file's default export. How: This builds the config, including the minHtmFun plugin above.
 
 
-	build   : { rolldownOptions : { input : [ 'index.html', 'privacy.html', 'terms.html' ] } }, // What: Build. Why: The legal pages are built as pages of their own, beside the app. How: This lists every HTML page the build starts from.
-	css     : { modules : { localsConvention : 'camelCaseOnly' } },                            // What: CSS. Why: CSS modules expose each class name as a camelCase key only, so a modifier class such as .butBasAnc--primary is read as cssModObj.butBasAncPrimary, per the CSS modules rules. How: This sets the locals convention.
-	define  : { __APP_VERSION__ : JSON.stringify( APP_VER_STR ) },                             // What: Define. Why: The app shows its own version. How: This replaces __APP_VERSION__ in the app's code with the version as a string.
+	css    : { modules : { localsConvention : 'camelCaseOnly' } },                                                // What: CSS. Why: CSS modules expose each class name as a camelCase key only, so a modifier class such as .butBasAnc--primary is read as cssModObj.butBasAncPrimary, per the CSS modules rules. How: This sets the locals convention.
+	define : { __APP_VERSION__ : JSON.stringify( APP_VER_STR ) },                                                 // What: Define. Why: The app shows its own version. How: This replaces __APP_VERSION__ in the app's code with the version as a string.
+	server : { watch : { ignored : [ '**/*.log', '**/dist/**', '**/functions/lib/**', '**/tests/output/**' ] } }, // What: Server. Why: A test run writes hundreds of files a second into these folders and logs, none of them app code, and watching them kept every dev server busy throughout a run (measured 2026-11-06). How: This keeps the file watcher off the emulators' logs, the build, the compiled functions, and the test output.
+
+	build : { // What: Build. Why: The production build needs a few settings beyond Vite's defaults. How: This sets how assets ship, the pages built, and the source maps.
+
+
+		assetsInlineLimit : 0,                                                          // What: Assets Inline Limit. Why: Vite inlines a small asset as a data: address, which the security policy refuses. How: This ships every imported asset as its own file.
+		rolldownOptions   : { input : [ 'index.html', 'privacy.html', 'terms.html' ] }, // What: Rolldown Options. Why: The legal pages are built as pages of their own, beside the app. How: This lists every HTML page the build starts from.
+		sourcemap         : true                                                        // What: Source Map. Why: The repository is public, so its source maps give nothing away, and they make a live error readable and answer PageSpeed's check for them. How: This writes a map beside every built script.
+
+
+	},
 
 	plugins : [ // What: Plugins. Why: Vite builds the app through these plugins, in this order. How: This lists React, the legal pages step, the service worker, the page minifier, and the deploy files' writer.
 
@@ -299,9 +309,7 @@ const VIT_CON_OBJ = defineConfig({ // What: Vite Config Object. Why: Vite reads 
 		depWriFun()  // What: Deploy Write Call. Why: The hosting files name the build's own project. How: This adds the deploy files' writer, last.
 
 
-	],
-
-	server : { watch : { ignored : [ '**/*.log', '**/dist/**', '**/functions/lib/**', '**/tests/output/**' ] } } // What: Server. Why: A test run writes hundreds of files a second into these folders and logs, none of them app code, and watching them kept every dev server busy throughout a run (measured 2026-11-06). How: This keeps the file watcher off the emulators' logs, the build, the compiled functions, and the test output.
+	]
 
 
 });
