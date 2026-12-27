@@ -381,6 +381,53 @@ emulators need Java, 21 installed.
   | 4 | `--tie-ver-004` / `--tie-hor-004` | m02, ~8.3px | step 8, ~8.3px - 11px | The parts of one item (title, details, actions) |
   | 5 | `--tie-ver-005` / `--tie-hor-005` | m04, ~4.7px | step 6, ~4.7px - 6.3px | The pieces of one part (an icon and its label, a label and its field) |
 
+## Page speed
+
+Added 2026-12-27, from PageSpeed's phone report on the landing page (87 for
+performance, with 520ms of blocking time). Each finding was measured with
+Lighthouse 13 against the build, served with compression and the year's
+cache, five runs each.
+- **Fixed**:
+  - **Long tasks**: the landing route found each pin's place along its line
+    by sampling the whole line every 4px, once per pin, which held the page
+    for two tasks of about 300ms each in Lighthouse's slowed phone, once per
+    measure as fonts and images arrived. Since each curve ends on a pin, it
+    now measures the line drawn up to each pin, which took blocking time from
+    about 430ms to 0 to 20ms. `tests/interaction/landing.spec.ts` checks the
+    pins drop in order.
+  - **Images**: the screenshot script saves each screen at 280, 330, 420,
+    and 585px (`src/screens/landing/shot-widths.ts`), and the hero and the
+    route offer them through `srcSet` and `sizes`, measured in all three
+    engines: PageSpeed's test phone takes the 280 and 330px copies, a 3x
+    phone the 420 and 585px ones.
+  - `_headers` caches `/assets/*` for a year, immutable.
+  - `public/llms.txt` sums up the app and links its three pages, which the
+    SEO suite checks against the sitemap, and `_redirects` answers every
+    `/.well-known/` address with a 404 above the fallback. The service worker
+    leaves both, and `robots.txt` and `sitemap.xml`, to the network.
+  - `build.sourcemap` is on, since the repository is public. The security
+    suite's secret search reads the maps, and its development tools search
+    skips them, since a map holds the tools' unused source as text.
+- **Measured and left out**: preloading Bricolage Grotesque, Figtree, or
+  both changed neither paint, so neither is preloaded.
+- **Accepted, with their measured cost**:
+  - **Unused JavaScript and CSS** (about 244 KB and 11 KB): the landing page
+    loads the whole app, Firebase about 560 KB of its 1.24 MB, through the
+    screen host's imports, `main.tsx`'s photo pruning, and the offline
+    banner. A landing-only build of 287 KB (92 KB compressed) scored 97 in
+    every run, its paint at 1.0s to 1.5s, where the full build alternates
+    between about 91 (paint at 2.6s) and 100 (1.0s). Loading the app's
+    screens and Firebase as files of their own would take that, a change
+    to the screen host and the landing page's recovery left for later.
+  - **Render-blocking CSS** (about 300ms in Lighthouse's estimate): the rule
+    keeps stylesheets as files.
+- **Hosts add nothing**: Netlify's badge and Cloudflare's measurements
+  weren't on any page, fetched live with a browser's user agent on
+  2026-12-27. Cloudflare's Email Address Obfuscation was injecting its
+  decoding script into `/privacy` and `/terms`, which name the support
+  address.
+- **After a deploy**, PageSpeed is rerun on `/`.
+
 ## Don't forget
 
 - Firebase/Google Analytics stays **off** in every Firebase project.
