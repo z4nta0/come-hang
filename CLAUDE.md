@@ -421,6 +421,10 @@ cache, five runs each.
     the page fetches the font once (in Chromium and Firefox, since WebKit
     reuses a preload only when the file may be cached, as Netlify allows and
     the preview server doesn't).
+  - **The largest paint's priority**: the hero's Map screenshot, the desktop's
+    largest paint, is fetched at high priority, which the landing spec checks.
+    It isn't preloaded from `index.html`, which every launch loads, since
+    someone with a group never sees the landing page.
 - **Accepted, with their measured cost**:
   - **Unused JavaScript and CSS** (about 244 KB and 11 KB): the landing page
     loads the whole app, Firebase about 560 KB of its 1.24 MB, through the
