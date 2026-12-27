@@ -448,6 +448,7 @@ function LanPagCom ( { invNamStr, onRecFun } : LpcProTyp ) : React.JSX.Element {
 								className={ cssModObj.herPhoIma }
 
 								alt=''
+								fetchPriority='high' // What: Fetch Priority. Why: The Map phone is the hero's largest image on a wide screen, so it's the page's largest paint there. How: This asks the browser to fetch it ahead of the other images.
 								height='1266' // What: Image Height. Why: The page shouldn't shift while the image loads. How: This gives its intrinsic height.
 								sizes={ HER_SIZ_STR }
 								src={ shoFulFun( 'map' ) }

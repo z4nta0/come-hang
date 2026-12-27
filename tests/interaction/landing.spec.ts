@@ -21,7 +21,9 @@ import type { Page } from '@playwright/test'; // What: Page. Why: The helper scr
  * Checks the landing page's route through a get-together, in whichever
  * engine the project runs: as the page scrolls, its line reaches the pins in
  * order and drops each one, and once the line arrives every pin is down and
- * the whole group is shown.
+ * the whole group is shown. It also checks the hero asks for its Map
+ * screenshot, the largest paint on a wide screen, ahead of the page's other
+ * images.
  *
  * Sections:
  *  - Helpers
@@ -114,6 +116,23 @@ test( 'the route drops its pins in order as the page scrolls, and the group gath
 	expect( await shoPinFun() ).toEqual( [ true, true, true, true, true ] ); // What: All Pins Assertion. Why: Once the line arrives, every pin is down. How: This expects each one down.
 
 	await expect( curPagObj.locator( '[data-route-avatar-shown]' ) ).toHaveCount( 5 ); // What: Gathered Group Assertion. Why: Once the line arrives, the whole group is there. How: This expects all five members shown.
+
+
+} );
+
+
+
+test( "the hero's Map screenshot is the one image fetched at high priority", async ( { page : curPagObj } ) => { // What: Hero Priority Test. Why: On a wide screen the Map phone is the page's largest paint, and PageSpeed asks for it to be fetched first. How: This opens the landing page and checks the one image marked high priority is the Map's.
+
+
+	const priImaObj = curPagObj.locator( 'img[fetchpriority="high"]' ); // What: Priority Image Object. Why: Only the largest paint should jump the queue. How: This finds every image marked high priority.
+
+
+	await curPagObj.goto( '/' ); // What: Page Load Call. Why: The hero is on the landing page. How: This opens the app.
+
+	await expect( curPagObj.getByRole( 'heading', { level : 1 } ) ).toHaveText( 'Plans made. Fun had. Memories created.' ); // What: Landing Wait. Why: The hero shows with the landing page. How: This waits for its heading.
+	await expect( priImaObj ).toHaveCount( 1 );                                                                             // What: Single Priority Assertion. Why: Marking more than one image would split the head start. How: This expects one.
+	await expect( priImaObj ).toHaveAttribute( 'src', /\/map-light-/ );                                                     // What: Map Image Assertion. Why: The Map phone is the largest of the hero's three. How: This checks the image is the Map's screenshot.
 
 
 } );
