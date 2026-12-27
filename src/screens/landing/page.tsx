@@ -3,13 +3,7 @@
 
 // #region Imports
 
-import briDarUrl from './bring-dark.webp';  // What: Bring Dark URL. Why: The hero shows the bring-list in dark mode. How: This is the image's built address.
-import briLigUrl from './bring-light.webp'; // What: Bring Light URL. Why: The hero shows the bring-list. How: This is the image's built address.
-import chaDarUrl from './chat-dark.webp';   // What: Chat Dark URL. Why: The hero shows the chat in dark mode. How: This is the image's built address.
-import chaLigUrl from './chat-light.webp';  // What: Chat Light URL. Why: The hero shows the chat. How: This is the image's built address.
-import cssModObj from './page.module.css';  // What: CSS Module Object. Why: The landing page is styled in its own module, whose class names Vite hashes. How: Every element reads its class from this object.
-import mapDarUrl from './map-dark.webp';    // What: Map Dark URL. Why: The hero shows the Map in dark mode. How: This is the image's built address.
-import mapLigUrl from './map-light.webp';   // What: Map Light URL. Why: The hero shows the Map. How: This is the image's built address.
+import cssModObj from './page.module.css'; // What: CSS Module Object. Why: The landing page is styled in its own module, whose class names Vite hashes. How: Every element reads its class from this object.
 
 
 import { BraMarCom    } from '../../ui/brand-mark.tsx';   // What: Brand Mark Component. Why: The page leads with the app's mark. How: This draws it beside the name.
@@ -20,6 +14,8 @@ import { InsNotCom    } from '../../ui/install-note.tsx'; // What: Install Note 
 import { LanRouCom    } from './route.tsx';               // What: Landing Route Component. Why: The page walks through a get-together along a route. How: This draws the route and its stops.
 import { LegLinCom    } from '../../legal/links.tsx';     // What: Legal Links Component. Why: Starting or joining a group means agreeing to the terms and the policy. How: This draws the line linking both.
 import { MaiAreCom    } from '../../ui/main-area.tsx';    // What: Main Area Component. Why: The page is the screen's main content. How: This holds it in the main landmark.
+import { shoFulFun    } from './shots.ts';                // What: Shot Full Function. Why: Each hero phone names its full screenshot for a browser that reads no srcset. How: This returns its address.
+import { shoSetFun    } from './shots.ts';                // What: Shot Set Function. Why: Each hero phone offers its screenshot at several widths, so a phone fetches only what it shows. How: This returns a screen's copies as a srcset.
 import { useEffect    } from 'react';                     // What: Use Effect. Why: A deletion's note is read once the page is drawn. How: This runs once.
 import { useId        } from 'react';                     // What: Use Identifier. Why: Each question's button names the answer it opens. How: This makes a unique ID for it.
 import { useRecGroFun } from '../group-recovery.ts';      // What: Use Recover Groups Function. Why: Someone on a new phone gets their groups back from here. How: This returns the recovery, its progress, and its alert's text.
@@ -115,6 +111,10 @@ const FAQ_REC_ARR = [ // What: Frequently Asked Question Record Array. Why: The 
 
 
 const FAQ_COL_ARR = [ FAQ_REC_ARR.slice( 0, Math.ceil( FAQ_REC_ARR.length / 2 ) ), FAQ_REC_ARR.slice( Math.ceil( FAQ_REC_ARR.length / 2 ) ) ]; // What: Frequently Asked Question Column Array. Why: The questions sit in two columns on a wide screen, each its own list, so opening an answer lengthens only its column. How: This splits the questions in half, the first column taking the extra one when their number is odd.
+
+
+
+const HER_SIZ_STR = '(min-width: 1736px) 237px, (min-width: 990px) 13.5vw, 132px'; // What: Hero Sizes String. Why: The browser picks a screenshot copy by the width it's shown at, which it can't know before layout. How: This gives the hero phones' screenshot width, measured on 2026-12-27 in Chromium, Firefox, and WebKit: 132px up to 990px wide, then growing with the screen to 237px from 1,736px, as the phones' frame clamps between two rhythm steps, less its border.
 
 // #endregion Constants
 
@@ -390,7 +390,8 @@ function LanPagCom ( { invNamStr, onRecFun } : LpcProTyp ) : React.JSX.Element {
 
 							<source
 								media='(prefers-color-scheme: dark)'
-								srcSet={ briDarUrl }
+								sizes={ HER_SIZ_STR }
+								srcSet={ shoSetFun( 'bring', 'dark' ) }
 							/>{ /* What: Bring Dark Source Element. Why: The screenshot follows the visitor's dark mode. How: This offers the dark one there. */ }
 
 							<img
@@ -398,7 +399,9 @@ function LanPagCom ( { invNamStr, onRecFun } : LpcProTyp ) : React.JSX.Element {
 
 								alt=''
 								height='1266' // What: Image Height. Why: The page shouldn't shift while the image loads. How: This gives its intrinsic height.
-								src={ briLigUrl }
+								sizes={ HER_SIZ_STR }
+								src={ shoFulFun( 'bring' ) }
+								srcSet={ shoSetFun( 'bring', 'light' ) }
 								width='585' // What: Image Width. Why: The page shouldn't shift while the image loads. How: This gives its intrinsic width.
 							/>{ /* What: Hero Phone Image Element. Why: The screenshot fills its phone. How: This draws it. */ }
 
@@ -412,7 +415,8 @@ function LanPagCom ( { invNamStr, onRecFun } : LpcProTyp ) : React.JSX.Element {
 
 							<source
 								media='(prefers-color-scheme: dark)'
-								srcSet={ chaDarUrl }
+								sizes={ HER_SIZ_STR }
+								srcSet={ shoSetFun( 'chat', 'dark' ) }
 							/>{ /* What: Chat Dark Source Element. Why: The screenshot follows the visitor's dark mode. How: This offers the dark one there. */ }
 
 							<img
@@ -420,7 +424,9 @@ function LanPagCom ( { invNamStr, onRecFun } : LpcProTyp ) : React.JSX.Element {
 
 								alt=''
 								height='1266' // What: Image Height. Why: The page shouldn't shift while the image loads. How: This gives its intrinsic height.
-								src={ chaLigUrl }
+								sizes={ HER_SIZ_STR }
+								src={ shoFulFun( 'chat' ) }
+								srcSet={ shoSetFun( 'chat', 'light' ) }
 								width='585' // What: Image Width. Why: The page shouldn't shift while the image loads. How: This gives its intrinsic width.
 							/>{ /* What: Hero Phone Image Element. Why: The screenshot fills its phone. How: This draws it. */ }
 
@@ -434,7 +440,8 @@ function LanPagCom ( { invNamStr, onRecFun } : LpcProTyp ) : React.JSX.Element {
 
 							<source
 								media='(prefers-color-scheme: dark)'
-								srcSet={ mapDarUrl }
+								sizes={ HER_SIZ_STR }
+								srcSet={ shoSetFun( 'map', 'dark' ) }
 							/>{ /* What: Map Dark Source Element. Why: The screenshot follows the visitor's dark mode. How: This offers the dark one there. */ }
 
 							<img
@@ -442,7 +449,9 @@ function LanPagCom ( { invNamStr, onRecFun } : LpcProTyp ) : React.JSX.Element {
 
 								alt=''
 								height='1266' // What: Image Height. Why: The page shouldn't shift while the image loads. How: This gives its intrinsic height.
-								src={ mapLigUrl }
+								sizes={ HER_SIZ_STR }
+								src={ shoFulFun( 'map' ) }
+								srcSet={ shoSetFun( 'map', 'light' ) }
 								width='585' // What: Image Width. Why: The page shouldn't shift while the image loads. How: This gives its intrinsic width.
 							/>{ /* What: Hero Phone Image Element. Why: The screenshot fills its phone. How: This draws it. */ }
 

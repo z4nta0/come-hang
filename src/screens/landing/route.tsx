@@ -3,21 +3,18 @@
 
 // #region Imports
 
-import briDarUrl from './bring-dark.webp';   // What: Bring Dark URL. Why: Stop 3 shows the bring-list in dark mode. How: This is the image's built address.
-import briLigUrl from './bring-light.webp';  // What: Bring Light URL. Why: Stop 3 shows the bring-list. How: This is the image's built address.
-import chaDarUrl from './chat-dark.webp';    // What: Chat Dark URL. Why: Stop 1 shows the chat in dark mode. How: This is the image's built address.
-import chaLigUrl from './chat-light.webp';   // What: Chat Light URL. Why: Stop 1 shows the chat. How: This is the image's built address.
-import cssModObj from './route.module.css';  // What: CSS Module Object. Why: The route is styled in its own module, whose class names Vite hashes. How: Every element reads its class from this object.
-import eveDarUrl from './events-dark.webp';  // What: Events Dark URL. Why: Stop 2 shows the Events section in dark mode. How: This is the image's built address.
-import eveLigUrl from './events-light.webp'; // What: Events Light URL. Why: Stop 2 shows the Events section. How: This is the image's built address.
-import mapDarUrl from './map-dark.webp';     // What: Map Dark URL. Why: Stop 4 shows the Map in dark mode. How: This is the image's built address.
-import mapLigUrl from './map-light.webp';    // What: Map Light URL. Why: Stop 4 shows the Map. How: This is the image's built address.
+import cssModObj from './route.module.css'; // What: CSS Module Object. Why: The route is styled in its own module, whose class names Vite hashes. How: Every element reads its class from this object.
 
 
 import { redMotFun } from '../../utils/motion.ts';    // What: Reduced Motion Function. Why: The route's motion follows the scroll, which a stylesheet can't stop. How: This checks the preference first.
+import { shoFulFun } from './shots.ts';               // What: Shot Full Function. Why: Each stop's image names its full screenshot for a browser that reads no srcset. How: This returns its address.
+import { shoSetFun } from './shots.ts';               // What: Shot Set Function. Why: Each stop offers its screenshot at several widths, so a phone fetches only what it shows. How: This returns a screen's copies as a srcset.
 import { sloColFun } from '../../ui/member-color.ts'; // What: Slot Color Function. Why: The gathering group wears members' colors, as in the app. How: This turns a slot into its color.
 import { useEffect } from 'react';                    // What: Use Effect. Why: The route is measured and follows the scroll once it's drawn. How: This sets that up and tears it down.
 import { useRef    } from 'react';                    // What: Use Reference. Why: The route updates its drawing without rendering again. How: This holds its elements.
+
+
+import type { ShoNamTyp } from './shots.ts'; // What: Shot Name Type. Why: Each stop names the screen it shows. How: This types the name.
 
 // #endregion Imports
 
@@ -76,29 +73,37 @@ const AVA_REC_ARR = [ // What: Avatar Record Array. Why: The group gathers along
 
 ];
 
+
+
+const ROU_SIZ_STR = '(min-width: 1736px) 237px, (min-width: 1311px) 13.5vw, 177px'; // What: Route Sizes String. Why: The browser picks a screenshot copy by the width it's shown at, which it can't know before layout. How: This gives the stops' screenshot width, measured on 2026-12-27 in Chromium, Firefox, and WebKit: 177px up to 1,311px wide, then growing with the screen to 237px from 1,736px, as the phones' frame clamps between two rhythm steps, less its border.
+
+
+
+type StoRecTyp = { altStr : string, namStr : ShoNamTyp, texStr : string, titStr : string }; // What: Stop Record Type. Why: Each stop names the screen its screenshot shows, which has to be one the screenshot script saves. How: This types one stop.
+
 /**
  * STO_REC_ARR = Stop Record Array
  *
  * @summary
  * The route's stops, in order. Each row gives the stop's headline, its
- * sentence, its screenshot's light and dark addresses, and the screenshot's
- * alt text.
+ * sentence, the name of the screen its screenshot shows, and the
+ * screenshot's alt text.
  *
  * @author z4nta0 <https://github.com/z4nta0>
  *
 */
 
-const STO_REC_ARR = [ // What: Stop Record Array. Why: Every stop is drawn the same way. How: This lists each one's words and screenshot.
+const STO_REC_ARR : StoRecTyp[] = [ // What: Stop Record Array. Why: Every stop is drawn the same way. How: This lists each one's words and screenshot.
 
 
 	{ // What: Talk Stop Row. Why: A get-together starts in the chat. How: This describes the first stop.
 
 
+		namStr : 'chat',
+		titStr : 'Talk it over',
+
 		altStr : 'The Lake Weekend chat, with Lake day pinned at the top and the group planning it.',
-		darUrl : chaDarUrl,
-		ligUrl : chaLigUrl,
-		texStr : 'Float ideas and hash out the details together, with your next plan pinned at the top of the chat.',
-		titStr : 'Talk it over'
+		texStr : 'Float ideas and hash out the details together, with your next plan pinned at the top of the chat.'
 
 
 	},
@@ -106,11 +111,11 @@ const STO_REC_ARR = [ // What: Stop Record Array. Why: Every stop is drawn the s
 	{ // What: Day Stop Row. Why: The plan gets a day. How: This describes the second stop.
 
 
+		namStr : 'events',
+		titStr : 'Pick the day',
+
 		altStr : "The Events section, listing Lake day at Miller's Cove and Game night at Dana's place.",
-		darUrl : eveDarUrl,
-		ligUrl : eveLigUrl,
-		texStr : 'Set the time and place where everyone can see it, and change it when plans shift.',
-		titStr : 'Pick the day'
+		texStr : 'Set the time and place where everyone can see it, and change it when plans shift.'
 
 
 	},
@@ -118,11 +123,11 @@ const STO_REC_ARR = [ // What: Stop Record Array. Why: Every stop is drawn the s
 	{ // What: Bring Stop Row. Why: The bring-list sorts who brings what. How: This describes the third stop.
 
 
+		namStr : 'bring',
+		titStr : "Who's bringing what",
+
 		altStr : "Lake day's bring-list: burgers, buns, watermelon, and a speaker claimed, sunscreen and ice open.",
-		darUrl : briDarUrl,
-		ligUrl : briLigUrl,
-		texStr : 'List what you need and let people claim it, so nobody shows up with the fifth bag of chips.',
-		titStr : "Who's bringing what"
+		texStr : 'List what you need and let people claim it, so nobody shows up with the fifth bag of chips.'
 
 
 	},
@@ -130,11 +135,11 @@ const STO_REC_ARR = [ // What: Stop Record Array. Why: Every stop is drawn the s
 	{ // What: Find Stop Row. Why: On the day, everyone finds each other. How: This describes the last stop.
 
 
+		namStr : 'map',
+		titStr : 'Find each other',
+
 		altStr : 'The Map, with four members around you at different distances while you share your location.',
-		darUrl : mapDarUrl,
-		ligUrl : mapLigUrl,
-		texStr : "On the day, share where you are, see who's on the way, and know when everyone's arrived.",
-		titStr : 'Find each other'
+		texStr : "On the day, share where you are, see who's on the way, and know when everyone's arrived."
 
 
 	}
@@ -447,7 +452,8 @@ function LanRouCom () : React.JSX.Element {
 
 								<source
 									media='(prefers-color-scheme: dark)'
-									srcSet={ stoRecObj.darUrl }
+									sizes={ ROU_SIZ_STR }
+									srcSet={ shoSetFun( stoRecObj.namStr, 'dark' ) }
 								/>{ /* What: Route Dark Source Element. Why: The screenshot follows the visitor's dark mode. How: This offers the dark one there. */ }
 
 								<img
@@ -456,7 +462,9 @@ function LanRouCom () : React.JSX.Element {
 									alt={ stoRecObj.altStr }
 									height='1266' // What: Image Height. Why: The page shouldn't shift while the image loads. How: This gives its intrinsic height.
 									loading='lazy'
-									src={ stoRecObj.ligUrl }
+									sizes={ ROU_SIZ_STR }
+									src={ shoFulFun( stoRecObj.namStr ) }
+									srcSet={ shoSetFun( stoRecObj.namStr, 'light' ) }
 									width='585' // What: Image Width. Why: The page shouldn't shift while the image loads. How: This gives its intrinsic width.
 								/>{ /* What: Route Phone Image Element. Why: The screenshot fills its phone. How: This draws it, fetched as it nears the screen. */ }
 
