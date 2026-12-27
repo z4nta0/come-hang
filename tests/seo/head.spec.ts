@@ -246,6 +246,21 @@ test( 'robots.txt lets crawlers in and names the sitemap, which lists the canoni
 
 
 
+test( 'llms.txt sums up the app and links exactly the pages the sitemap lists', async ( { request } ) => { // What: AI Summary Test. Why: llms.txt is the machine-read summary the app ships, and a page it leaves out goes unlisted. How: This fetches the file and the sitemap and checks the file's title line, its summary line, and that its links are the sitemap's addresses, in order.
+
+
+	const llmTexStr = await ( await request.get( '/llms.txt' ) ).text();    // What: Large-Language-Model Text String. Why: The file's text is checked as it ships. How: This fetches it.
+	const sitTexStr = await ( await request.get( '/sitemap.xml' ) ).text(); // What: Sitemap Text String. Why: The sitemap lists the indexed pages. How: This fetches it.
+
+
+	expect( llmTexStr.startsWith( '# Come Hang\n\n> ' ) ).toBe( true ); // What: Title And Summary Assertion. Why: The file's format opens with one top heading naming the app, then a quoted summary line. How: This checks the file opens with both.
+	expect( [ ...llmTexStr.matchAll( /\]\(([^)]+)\)/g ) ].map( ( linMatArr ) => linMatArr[ 1 ] ) ).toEqual( [ ...sitTexStr.matchAll( /<loc>([^<]+)<\/loc>/g ) ].map( ( locMatArr ) => locMatArr[ 1 ] ) ); // What: Linked Pages Assertion. Why: Every indexed page should be listed, and nothing else. How: This checks the file's links equal the sitemap's addresses, in order.
+
+
+} );
+
+
+
 test( 'the head links the SVG and ICO favicons and the touch icon, each served as what it says it is', async ( { page, request } ) => { // What: Icon Links Test. Why: Browsers, iOS, and some link previews show these icons. How: This reads each icon link from the head and checks the file it points at.
 
 

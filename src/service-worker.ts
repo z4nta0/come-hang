@@ -152,7 +152,7 @@ cleanupOutdatedCaches(); // What: Cache Cleanup Call. Why: Old caches go once a 
 
 precacheAndRoute( self.__WB_MANIFEST ); // What: Precache Call. Why: The app's files are served without a connection. How: This caches the build's list and serves it.
 
-registerRoute( new NavigationRoute( createHandlerBoundToURL( 'index.html' ), { denylist : [ /^\/(privacy|terms)(\/|$)/, /^\/__\// ] } ) ); // What: Navigation Route Call. Why: The app answers at every address it handles, offline too, while the legal pages are their own and /__/ passes through to Firebase's sign-in pages. How: This serves the cached page for every navigation but those.
+registerRoute( new NavigationRoute( createHandlerBoundToURL( 'index.html' ), { denylist : [ /^\/(privacy|terms)(\/|$)/, /^\/__\//, /^\/\.well-known\//, /\.(txt|xml)$/ ] } ) ); // What: Navigation Route Call. Why: The app answers at every address it handles, offline too, while the legal pages are their own, /__/ passes through to Firebase's sign-in pages, and the crawler files and the well-known folder should reach their own answers rather than the app. How: This serves the cached page for every navigation but those.
 
 
 

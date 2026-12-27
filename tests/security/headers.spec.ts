@@ -149,6 +149,21 @@ test( 'the web app manifest is sent with its own content type', () => { // What:
 
 
 
+test( "the build's assets are kept for a year, and the well-known folder answers 404 ahead of the fallback", () => { // What: Caching And Well-Known Test. Why: Each asset's name changes with its contents, so a year's cache costs nothing and saves every repeat visit a fetch, and tools reading /.well-known/ would take the app's page for a broken file. How: This reads public/_headers for the assets' rule, and public/_redirects for the folder's 404 rule and its place before the fallback.
+
+
+	const redLinArr = readFileSync( RED_PAT_STR, 'utf8' ).split( '\n' ); // What: Redirects Line Array. Why: The rules' order matters. How: This reads the file's lines.
+
+
+	expect( readFileSync( HEA_PAT_STR, 'utf8' ) ).toMatch( /^\/assets\/\*\n\tCache-Control: public, max-age=31536000, immutable$/m );                                               // What: Asset Caching Assertion. Why: Netlify reads the path and its indented header together. How: This expects the rule's two lines.
+	expect( redLinArr ).toContain( '/.well-known/*    /index.html   404' ); // What: Well-Known Assertion. Why: The folder's addresses should answer as missing. How: This expects the rule with its 404 status.
+	expect( redLinArr.findIndex( ( linTexStr ) => linTexStr.startsWith( '/.well-known/' ) ) ).toBeLessThan( redLinArr.findIndex( ( linTexStr ) => linTexStr.startsWith( '/*' ) ) ); // What: Order Assertion. Why: Netlify takes the first rule that matches. How: This expects the folder's rule before the fallback.
+
+
+} );
+
+
+
 test( 'a build without a project keeps the policy strict and drops the sign-in passthrough', () => { // What: No Project Test. Why: The suite's own build, and any build missing its config, should open nothing beyond the app itself. How: This fills in both files for no project and checks the policy and the redirects.
 
 
@@ -258,7 +273,7 @@ test( 'the built app holds no secrets', () => { // What: Secret Search Test. Why
 
 
 
-test( 'the built app holds none of the development tools', () => { // What: Development Tools Test. Why: The member switcher acts as other people and resets them, which no visitor should reach. How: This searches every built text file for the tools' own text and checks that no file holds any.
+test( 'the built app holds none of the development tools', () => { // What: Development Tools Test. Why: The member switcher acts as other people and resets them, which no visitor should reach. How: This searches every built text file but the source maps for the tools' own text and checks that no file holds any.
 
 
 	const proLisArr : string[] = []; // What: Problem List Array. Why: Every match is reported at once. How: This collects one entry per match.
@@ -267,7 +282,7 @@ test( 'the built app holds none of the development tools', () => { // What: Deve
 	for ( const filEntObj of readdirSync( DIS_DIR_STR, { recursive : true, withFileTypes : true } ) ) { // What: Built Entry Loop. Why: Any built file could hold the tools. How: This walks every file and folder in the build.
 
 
-		if ( !filEntObj.isFile() || BIN_EXT_REG.test( filEntObj.name ) ) continue; // What: Text File Guard. Why: Folders, images, and fonts hold no text to search. How: This skips folders and files with a binary extension.
+		if ( !filEntObj.isFile() || BIN_EXT_REG.test( filEntObj.name ) || filEntObj.name.endsWith( '.map' ) ) continue; // What: Text File Guard. Why: Folders, images, and fonts hold no text to search, and a source map holds the source of every module a script was built from, the tools' unused parts included, as text that never runs. How: This skips folders, files with a binary extension, and source maps.
 
 
 
