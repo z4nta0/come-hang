@@ -431,9 +431,8 @@ cache, five runs each.
     screen host's imports, `main.tsx`'s photo pruning, and the offline
     banner. A landing-only build of 287 KB (92 KB compressed) scored 97 in
     every run, its paint at 1.0s to 1.5s, where the full build alternates
-    between about 91 (paint at 2.6s) and 100 (1.0s). Loading the app's
-    screens and Firebase as files of their own would take that, a change
-    to the screen host and the landing page's recovery left for later.
+    between about 91 (paint at 2.6s) and 100 (1.0s). Splitting the app
+    would take that, and is left for later, planned below.
   - **Render-blocking CSS** (about 300ms in Lighthouse's estimate): the rule
     keeps stylesheets as files.
 - **Hosts add nothing**: Netlify's badge and Cloudflare's measurements
@@ -441,6 +440,45 @@ cache, five runs each.
   2026-12-27. Cloudflare's Email Address Obfuscation was injecting its
   decoding script into `/privacy` and `/terms`, which name the support
   address.
+- **Where it stands**: after the layout shift fix deployed on 2026-12-27,
+  PageSpeed scored 100 in every category on mobile and desktop, with no
+  layout shift, so the split below was left undone.
+- **The Firebase split, planned and not built** (2026-12-27), for when the
+  scores slip or the landing page grows:
+  - **The steps**:
+    1. Move the identity check (`ideHasFun`) and the deletion note's key
+       (`DEL_STO_STR`) out of `src/state/deletion.ts` into a file with no
+       Firebase in it.
+    2. Split the screen host in two: a light shell that checks for an
+       identity and shows the landing page, and a file of its own, loaded
+       with `import()`, holding every other screen and the watchers the host
+       starts. With an identity, the shell starts loading that file at once,
+       while the waiting screen shows.
+    3. Load `main.tsx`'s photo pruning only when there's an identity.
+    4. Turn the chat's connection state into a small store without Firebase,
+       which the offline banner reads through `src/ui/online.ts`, filled by
+       the watcher in `src/state/chat-link.ts` from the app's file.
+    5. Load the landing page's Google recovery (`group-recovery.ts`) only
+       when it's pressed.
+    6. Reload once when the app's file fails to load after a deploy, through
+       a session storage record, as pomme-deterre-eats' `utils/reload.ts`
+       does.
+  - **To decide first**: whether the landing page's buttons ("Start a
+    group", joining, and getting groups back) fetch the app's file early,
+    such as when a finger touches one, or wait for it on the first press.
+  - **Pros**: a first visit loads about a quarter of the script, which
+    matters most on a slow phone; PageSpeed's phone score stops swinging; and
+    someone who only reads the landing page never downloads Firebase.
+  - **Cons**: the landing page's buttons wait on the app's file unless it's
+    fetched early; someone with groups loads the app in two steps, the
+    second over the network on the first visit after a deploy and from the
+    service worker's cache after that; a landing page left open across a
+    deploy can ask for a file that's gone, which the reload covers; the
+    screen host is central, so the scroll restoring signal, the loading
+    screen's delay, the development member switcher, and most test flows
+    are touched, about a day's work with a full test run; and the gain is
+    measured in Lighthouse's lab, which real visitors on good connections
+    may not notice.
 - **After a deploy**, PageSpeed is rerun on `/`.
 
 ## Don't forget
