@@ -220,55 +220,28 @@ function LanRouCom () : React.JSX.Element {
 			const rouRecObj = rouCurEle.getBoundingClientRect(); // What: Route Rect Object. Why: Pins are placed relative to the route. How: This reads its box.
 
 			const pinCenArr = pinEleArr.map( ( pinCurEle ) => { const pinRecObj = pinCurEle.getBoundingClientRect(); return [ pinRecObj.left - rouRecObj.left + pinRecObj.width / 2, pinRecObj.top - rouRecObj.top + pinRecObj.height / 2 ]; } ); // What: Pin Center Array. Why: The line passes through each pin's middle. How: This reads each center in the route's space.
-			const wigOffNum = Math.min( 90, rouRecObj.width * 0.12 );                                                                                                                                                                                   // What: Wiggle Offset Number. Why: The line sways between pins rather than running straight. How: This is how far it swings, narrower on a phone.
+			const wigOffNum = Math.min( 90, rouRecObj.width * 0.12 );                // What: Wiggle Offset Number. Why: The line sways between pins rather than running straight. How: This is how far it swings, narrower on a phone.
+			const staPatStr = `M ${ pinCenArr[ 0 ][ 0 ] } ${ pinCenArr[ 0 ][ 1 ] }`; // What: Start Path String. Why: The line starts at the first pin. How: This moves there.
+			const segPatArr = pinCenArr.slice( 1 ).map( ( [ xcoEndNum, ycoEndNum ], pinIndNum ) => { const [ xcoStaNum, ycoStaNum ] = pinCenArr[ pinIndNum ]; const sidValNum = pinIndNum % 2 ? -1 : 1; return `C ${ xcoStaNum + sidValNum * wigOffNum } ${ ycoStaNum + ( ycoEndNum - ycoStaNum ) * 0.35 }, ${ xcoEndNum - sidValNum * wigOffNum } ${ ycoStaNum + ( ycoEndNum - ycoStaNum ) * 0.65 }, ${ xcoEndNum } ${ ycoEndNum }`; } ); // What: Segment Path Array. Why: The line wiggles from pin to pin, and each curve ends on the next pin. How: This builds one curve per pair, swinging to alternate sides.
 
 
 			svgCurEle.setAttribute( 'viewBox', `0 0 ${ rouRecObj.width } ${ rouRecObj.height }` ); // What: View Box Call. Why: The drawing space matches the route pixel for pixel. How: This sizes it.
 
-			const curPatStr = pinCenArr.slice( 1 ).reduce( ( patAccStr, [ xcoEndNum, ycoEndNum ], pinIndNum ) => { const [ xcoStaNum, ycoStaNum ] = pinCenArr[ pinIndNum ]; const sidValNum = pinIndNum % 2 ? -1 : 1; return `${ patAccStr } C ${ xcoStaNum + sidValNum * wigOffNum } ${ ycoStaNum + ( ycoEndNum - ycoStaNum ) * 0.35 }, ${ xcoEndNum - sidValNum * wigOffNum } ${ ycoStaNum + ( ycoEndNum - ycoStaNum ) * 0.65 }, ${ xcoEndNum } ${ ycoEndNum }`; }, `M ${ pinCenArr[ 0 ][ 0 ] } ${ pinCenArr[ 0 ][ 1 ] }` ); // What: Curve Path String. Why: The line wiggles from pin to pin. How: This joins one curve per pair, swinging to alternate sides.
 
 
-			linCurEle.setAttribute( 'd', curPatStr ); // What: Line Path Call. Why: The dotted line follows the curve. How: This sets its path.
+			pinLenArr = Array.from( pinCenArr.keys(), ( pinIndNum ) => { linCurEle.setAttribute( 'd', [ staPatStr, ...segPatArr.slice( 0, pinIndNum ) ].join( ' ' ) ); return linCurEle.getTotalLength(); } ); // What: Pin Length Assignment. Why: Each pin's place along the line decides when it drops. How: Since each curve ends on a pin, this measures the line drawn up to each pin, one length per pin rather than a search along the whole line, which held the page for hundreds of milliseconds on a slow phone.
+
+
+			const curPatStr = [ staPatStr, ...segPatArr ].join( ' ' ); // What: Curve Path String. Why: The line runs through every pin. How: This joins the start and every curve.
+
+
+			linCurEle.setAttribute( 'd', curPatStr ); // What: Line Path Call. Why: The dotted line follows the curve. How: This sets its whole path, after the measuring above.
 			masCurEle.setAttribute( 'd', curPatStr ); // What: Mask Path Call. Why: The mask follows the same curve. How: This sets its path.
 
 
 			linLenNum = linCurEle.getTotalLength(); // What: Line Length Assignment. Why: The tip and the group are placed along it. How: This reads its length.
 
 			masCurEle.style.strokeDasharray = String( linLenNum ); // What: Mask Dash Call. Why: The mask shows the line up to the tip with one dash. How: This makes the dash as long as the line.
-
-
-
-			pinLenArr = pinCenArr.map( ( [ xcoPinNum, ycoPinNum ] ) => { // What: Pin Length Assignment. Why: Each pin's place along the line decides when it drops. How: This finds the point on the line nearest each pin.
-
-
-				let besLenNum = 0;        // What: Best Length Number. Why: The nearest point so far. How: This starts at the line's start.
-				let besDisNum = Infinity; // What: Best Distance Number. Why: The nearest point's distance so far. How: This starts at infinity.
-
-
-
-				for ( let curLenNum = 0; curLenNum <= linLenNum; curLenNum += 4 ) { // What: Sample Loop. Why: The nearest point is found by stepping along the line. How: This checks a point every 4 pixels.
-
-
-					const curPoiObj = linCurEle.getPointAtLength( curLenNum );                                     // What: Current Point Object. Why: Each sample is a point on the line. How: This reads it.
-					const curDisNum = ( curPoiObj.x - xcoPinNum ) ** 2 + ( curPoiObj.y - ycoPinNum ) ** 2; // What: Current Distance Number. Why: The nearest sample wins. How: This is its squared distance from the pin.
-
-
-					if ( curDisNum >= besDisNum ) continue; // What: Farther Skip. Why: Only a nearer point counts. How: This moves on.
-
-
-
-					besDisNum = curDisNum; // What: Best Distance Assignment. Why: This point is the nearest so far. How: This keeps its distance.
-					besLenNum = curLenNum; // What: Best Length Assignment. Why: This point is the nearest so far. How: This keeps its place.
-
-
-				}
-
-
-
-				return besLenNum; // What: Pin Length Return. Why: The pin's place along the line. How: This returns the nearest point's.
-
-
-			} );
 
 
 		};
