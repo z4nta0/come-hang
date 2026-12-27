@@ -22,7 +22,7 @@ import { writeFileSync        } from 'node:fs';           // What: Write File Sy
 
 import type { DepConTyp         } from './deploy-files.ts'; // What: Deploy Config Type. Why: The plugin holds the build's project between hooks. How: This types it.
 import type { FunctionComponent } from 'react';             // What: Function Component. Why: The legal documents' module is loaded at run time, so its shape is declared here. How: This types each document in LegTexTyp.
-import type { Plugin            } from 'vite';              // What: Plugin. Why: The legal pages step, the page minifier, and the deploy files' writer are Vite plugins. How: This types their return values.
+import type { Plugin            } from 'vite';              // What: Plugin. Why: The font preload, the legal pages step, the page minifier, and the deploy files' writer are Vite plugins. How: This types their return values.
 
 // #endregion Imports
 
@@ -35,16 +35,17 @@ import type { Plugin            } from 'vite';              // What: Plugin. Why
  * The build and dev server config. It compiles React, reads CSS module class
  * names as camelCase keys, writes package.json's version into the app as
  * __APP_VERSION__, builds the static privacy and terms pages beside the app
- * with their documents rendered in, builds the app's one service worker from
- * src/service-worker.ts, writing the build's file list into it and adding the
- * script that registers it, and, for production builds only, compacts the
- * pages, which Vite processes but never minifies, so their comments and
- * indentation stay out of what visitors download. The web app manifest stays
- * hand-written, so the plugin writes none. The dev server's file watcher
- * leaves out logs, the build, the compiled functions, and the test output.
- * Every other setting stays at Vite's default, including copying the files in
- * public/ into the build, after which Netlify's _headers and _redirects are
- * filled in for the build's own Firebase project (deploy-files.ts).
+ * with their documents rendered in, preloads the main font from the built
+ * pages, builds the app's one service worker from src/service-worker.ts,
+ * writing the build's file list into it and adding the script that registers
+ * it, and, for production builds only, compacts the pages, which Vite
+ * processes but never minifies, so their comments and indentation stay out of
+ * what visitors download. The web app manifest stays hand-written, so the
+ * plugin writes none. The dev server's file watcher leaves out logs, the
+ * build, the compiled functions, and the test output. Every other setting
+ * stays at Vite's default, including copying the files in public/ into the
+ * build, after which Netlify's _headers and _redirects are filled in for the
+ * build's own Firebase project (deploy-files.ts).
  *
  * Sections:
  *  - Types
@@ -71,6 +72,7 @@ type LegTexTyp = Record< 'PriPolCom' | 'TerSerCom', FunctionComponent >; // What
 
 const LEG_DOC_REG = /data-legal-document-body='(privacy|terms)'\s*>(?=<\/article>)/;     // What: Legal Document Regular Expression. Why: A legal page marks where its document goes. How: This matches the end of an empty article's opening tag that names a document, capturing the name.
 const LEG_TEX_PAT = fileURLToPath( new URL( './src/legal/text.tsx', import.meta.url ) ); // What: Legal Text Path. Why: The documents live in one module that Settings shares. How: This is that module's absolute path, built from this config's own address.
+const PRE_FON_ARR = [ 'figtree-latin-variable-normal' ];                                 // What: Preload Font Array. Why: The landing page's text shifted its screenshots down as Figtree swapped in, a layout shift of 0.102 on a throttled phone and 0.062 in Lighthouse's desktop run, which preloading Figtree's Latin file took to 0, while preloading Bricolage Grotesque as well changed nothing more (measured 2026-12-27). How: This lists, by file name before its hash, the fonts fonPreFun preloads.
 
 // #endregion Constants
 
@@ -85,6 +87,92 @@ const APP_VER_STR : string = JSON.parse( readFileSync( new URL( './package.json'
 
 
 // #region Helpers
+
+// #region fonPreFun
+
+/**
+ * fonPreFun = Font Preload Function
+ *
+ * @summary
+ * Builds the Vite plugin that has the built pages fetch the main font
+ * alongside their stylesheets. A font is named only inside a stylesheet, so
+ * the browser otherwise finds it only once the stylesheet has arrived, and the
+ * page's first text can draw in a fallback font, then move when the font
+ * swaps in. For production builds only, after Vite has added the stylesheet
+ * links, this places a preload of each built font file PRE_FON_ARR names just
+ * ahead of the first one, in the CORS mode a font face fetches in, so the
+ * preload is the copy the page uses. Placed after the stylesheets instead, as
+ * Vite places tags a plugin returns, it moved the first paint from about
+ * 310ms to 640ms in Lighthouse's desktop run (measured 2026-12-27). It fails
+ * the build when a listed font isn't in the bundle, or a page has no
+ * stylesheet link, so a preload can't go missing unnoticed.
+ *
+ * @author z4nta0 <https://github.com/z4nta0>
+ *
+ * @param void - This function takes no parameters.
+ *
+ * @returns The plugin object, for the config's plugins array.
+ *
+ * @example
+ * ```ts
+ * fonPreFun() // => { apply, name, transformIndexHtml }
+ * ```
+ *
+*/
+
+const fonPreFun = () : Plugin => ({ // What: Font Preload Function. Why: The main font shouldn't wait for the stylesheets before it starts loading. How: This returns a build-only Vite plugin that preloads it from the page itself.
+
+
+	apply : 'build',        // What: Apply. Why: Only a build knows the font's hashed name. How: This runs the plugin only during npm run build.
+	name  : 'font-preload', // What: Name. Why: Vite reports a plugin's warnings and errors under its name. How: This names the plugin.
+
+	transformIndexHtml : { // What: Transform Index HTML Hook. Why: The preload belongs in each page's head. How: This places a link for each listed font ahead of the page's stylesheets.
+
+
+		order : 'post', // What: Order. Why: The preload goes ahead of the stylesheet links Vite adds. How: This runs after Vite's own transforms.
+
+		handler : ( htmTexStr, cotIndObj ) => { // What: Handler. Why: This is the plugin's actual work. How: This builds the links and places them.
+
+
+			const bunFilArr = Object.keys( cotIndObj.bundle ?? {} );         // What: Bundle File Array. Why: The font's hashed name is known only from the bundle. How: This lists every file the build wrote.
+			const styIndNum = htmTexStr.indexOf( '<link rel="stylesheet"' ); // What: Stylesheet Index Number. Why: The preload goes just ahead of the first stylesheet. How: This finds the first stylesheet link Vite added.
+
+
+			if ( styIndNum === -1 ) throw new Error( 'font-preload: no stylesheet link in the page' ); // What: Missing Stylesheet Guard. Why: A change in how Vite writes its links would otherwise drop the preload unnoticed. How: This fails the build.
+
+
+
+			const preLinStr = PRE_FON_ARR.map( ( fonNamStr ) => { // What: Preload Links String. Why: Each listed font should start loading with the page. How: This finds each font's built file and writes its preload link, in the anonymous CORS mode a font face uses.
+
+
+				const fonFilStr = bunFilArr.find( ( bunFilStr ) => bunFilStr.startsWith( `assets/${ fonNamStr }-` ) ); // What: Font File String. Why: The preload names the built file. How: This finds the bundle's file whose name starts with the listed one.
+
+
+				if ( !fonFilStr ) throw new Error( `font-preload: no built file for ${ fonNamStr }` ); // What: Missing Font Guard. Why: A renamed font would otherwise drop its preload unnoticed. How: This fails the build, naming the font.
+
+
+
+				return `<link rel="preload" as="font" type="font/woff2" crossorigin href="/${ fonFilStr }">\n`; // What: Preload Link Return. Why: The page fetches the font as soon as it reads this link. How: This writes the link with its kind, format, CORS mode, and root path.
+
+
+			} ).join( '' );
+
+
+
+			return htmTexStr.slice( 0, styIndNum ) + preLinStr + htmTexStr.slice( styIndNum ); // What: Page Return. Why: Vite writes whatever this returns as the page. How: This places the links just ahead of the first stylesheet.
+
+
+		}
+
+
+	}
+
+
+});
+
+// #endregion fonPreFun
+
+
 
 // #region legPagFun
 
@@ -286,11 +374,12 @@ const VIT_CON_OBJ = defineConfig({ // What: Vite Config Object. Why: Vite reads 
 
 	},
 
-	plugins : [ // What: Plugins. Why: Vite builds the app through these plugins, in this order. How: This lists React, the legal pages step, the service worker, the page minifier, and the deploy files' writer.
+	plugins : [ // What: Plugins. Why: Vite builds the app through these plugins, in this order. How: This lists React, the legal pages step, the font preload, the service worker, the page minifier, and the deploy files' writer.
 
 
 		reaPluFun(), // What: React Plugin Call. Why: JSX has to compile. How: This adds React's plugin.
 		legPagFun(), // What: Legal Pages Call. Why: The legal pages need their documents rendered in before the minifier compacts them. How: This adds the legal pages step.
+		fonPreFun(), // What: Font Preload Call. Why: The main font should start loading with each page. How: This adds the font preload.
 
 		VitePWA({ // What: Vite PWA Call. Why: Workbox's caching and FCM's push handling share one worker, since a scope holds one (ARCHITECTURE.md Section 14). How: This builds the hand-written worker rather than generating one.
 

@@ -408,8 +408,19 @@ cache, five runs each.
   - `build.sourcemap` is on, since the repository is public. The security
     suite's secret search reads the maps, and its development tools search
     skips them, since a map holds the tools' unused source as text.
-- **Measured and left out**: preloading Bricolage Grotesque, Figtree, or
-  both changed neither paint, so neither is preloaded.
+  - **Layout shift** (found in the report after that deploy, 0.063 on the
+    phone and 0.068 on the desktop): the landing page's text first drew in a
+    fallback font, and Figtree swapping in moved the hero's screenshots down.
+    A build-only plugin (`fonPreFun` in `vite.config.ts`) preloads Figtree's
+    Latin file from every built page, ahead of its stylesheets, which took the
+    shift to 0 in Lighthouse's desktop run and in a throttled phone. Bricolage
+    Grotesque isn't preloaded, since adding it changed nothing more, and the
+    preload placed after the stylesheets, where Vite puts a plugin's tags,
+    moved the desktop's first paint from about 310ms to 640ms.
+    `tests/seo/preloads.spec.ts` checks the preload and its place, and that
+    the page fetches the font once (in Chromium and Firefox, since WebKit
+    reuses a preload only when the file may be cached, as Netlify allows and
+    the preview server doesn't).
 - **Accepted, with their measured cost**:
   - **Unused JavaScript and CSS** (about 244 KB and 11 KB): the landing page
     loads the whole app, Firebase about 560 KB of its 1.24 MB, through the
