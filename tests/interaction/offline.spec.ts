@@ -159,6 +159,7 @@ test( 'offline, a banner says so and a message waits on the device, shown as wai
 
 
 	const banTexObj = curPagObj.getByText( "You're offline.", { exact : false } );                 // What: Banner Text Object. Why: The banner's words are checked. How: This finds them.
+	const relButObj = curPagObj.getByRole( 'button', { name : 'Reload' } );                        // What: Reload Button Object. Why: The banner offers a reload. How: This finds its button.
 	const texBoxObj = curPagObj.getByRole( 'textbox', { exact : true, name : 'Message' } );        // What: Text Box Object. Why: The messages are typed there. How: This finds the composer.
 	const waiIteObj = curPagObj.getByRole( 'listitem' ).filter( { hasText : 'Waiting to send' } ); // What: Waiting Item Object. Why: The log marks a message that hasn't gone. How: This finds those entries.
 
@@ -168,6 +169,7 @@ test( 'offline, a banner says so and a message waits on the device, shown as wai
 	await curPagObj.context().setOffline( true ); // What: Offline Call. Why: The device loses its connection. How: This cuts the page off.
 
 	await expect( banTexObj ).toBeVisible(); // What: Banner Assertion. Why: The member should know the device is offline. How: This waits for the banner.
+	await expect( relButObj ).toBeVisible(); // What: Reload Assertion. Why: The banner offers a fresh start. How: This waits for its button.
 
 	await texBoxObj.fill( 'First' ); // What: First Fill Call. Why: A message is written offline. How: This types it.
 
@@ -187,6 +189,7 @@ test( 'offline, a banner says so and a message waits on the device, shown as wai
 	await curPagObj.context().setOffline( false ); // What: Online Call. Why: The device comes back. How: This reconnects the page.
 
 	await expect( banTexObj ).toHaveCount( 0 );                                                       // What: Banner Gone Assertion. Why: The banner shows only offline. How: This waits for it to go.
+	await expect( relButObj ).toHaveCount( 0 );                                                       // What: Reload Gone Assertion. Why: The button goes with the banner. How: This expects none.
 	await expect( waiIteObj ).toHaveCount( 0, { timeout : 15000 } );                                  // What: Sent Assertion. Why: Back online, the waiting messages send, a refused first try going through on a retry. How: This waits up to 15 seconds, past two retries, for no entry to be waiting.
 	await expect( curPagObj.getByRole( 'listitem' ).filter( { hasText : 'Second' } ) ).toBeVisible(); // What: Second Sent Assertion. Why: The last message reaches the chat. How: This waits for its entry, which nothing marks as waiting now.
 
@@ -206,7 +209,7 @@ test( 'offline, a banner says so and a message waits on the device, shown as wai
 
 
 
-test( "online, a chat that can't reach its database says so, and a message waits on the device until the chat connects again", async ( { page : curPagObj } ) => { // What: Chat Link Test. Why: A device can be online while the chat's connection is stuck, and a message sent then hung with nothing said (Section 14). How: This closes the database's WebSockets, checks the banner and the waiting message, then lets them through and waits for it to send.
+test( "online, a chat that can't reach its database says so with a Reload button, and a message waits on the device through a reload until the chat connects again", async ( { page : curPagObj } ) => { // What: Chat Link Test. Why: A device can be online while the chat's connection is stuck, and a message sent then hung with nothing said (Section 14). How: This closes the database's WebSockets, checks the banner and the waiting message, reloads from the banner and checks the message still waits, then lets the connections through and waits for it to send.
 
 
 	const rouSocArr : WebSocketRoute[] = []; // What: Route Socket Array. Why: Connections already open are closed when the block starts. How: This keeps each one routed.
@@ -234,6 +237,7 @@ test( "online, a chat that can't reach its database says so, and a message waits
 
 
 	const linTexObj = curPagObj.getByText( "The chat can't connect right now.", { exact : false } ); // What: Link Text Object. Why: The banner's words are checked. How: This finds them.
+	const relButObj = curPagObj.getByRole( 'button', { name : 'Reload' } );                         // What: Reload Button Object. Why: The banner offers a reload. How: This finds its button.
 	const texBoxObj = curPagObj.getByRole( 'textbox', { exact : true, name : 'Message' } );         // What: Text Box Object. Why: The message is typed there. How: This finds the composer.
 	const waiIteObj = curPagObj.getByRole( 'listitem' ).filter( { hasText : 'Waiting to send' } );  // What: Waiting Item Object. Why: The log marks a message that hasn't gone. How: This finds those entries.
 
@@ -245,6 +249,7 @@ test( "online, a chat that can't reach its database says so, and a message waits
 
 
 	await expect( linTexObj ).toBeVisible( { timeout : 20000 } ); // What: Link Banner Assertion. Why: The member should know the chat can't connect, once it's been down past the grace. How: This waits up to 20 seconds for the banner's words.
+	await expect( relButObj ).toBeVisible();                      // What: Reload Assertion. Why: The banner offers a fresh start. How: This waits for its button.
 
 	await texBoxObj.fill( 'Stuck' ); // What: Fill Call. Why: A message is written while the chat can't connect. How: This types it.
 
@@ -255,11 +260,22 @@ test( "online, a chat that can't reach its database says so, and a message waits
 	expect( await outTexFun( curPagObj ) ).toEqual( [ 'Stuck' ] ); // What: Kept Assertion. Why: A waiting message survives the app closing only when it's kept on the device. How: This reads the outbox.
 
 
+	const lodEvePro = curPagObj.waitForEvent( 'load' ); // What: Load Event Promise. Why: The button reloads the app. How: This waits for the page's next load.
+
+
+	await relButObj.click(); // What: Reload Click Call. Why: A member tries a fresh start while the chat is stuck. How: This presses the banner's button.
+
+	await lodEvePro; // What: Load Wait. Why: The checks read the reloaded app. How: This waits for it to load.
+
+	await expect( waiIteObj ).toHaveCount( 1 ); // What: Still Waiting Assertion. Why: A reload doesn't lose a waiting message. How: This waits for its marked entry again.
+
+
 	blkValBoo = false; // What: Block Clear. Why: The chat's connection comes back. How: This lets new connections through.
 
 
 	await expect( linTexObj ).toHaveCount( 0, { timeout : 30000 } ); // What: Link Banner Gone Assertion. Why: The banner shows only while the chat can't connect, and the database retries on a growing delay. How: This waits up to 30 seconds for it to go.
 	await expect( waiIteObj ).toHaveCount( 0, { timeout : 15000 } ); // What: Sent Assertion. Why: Once the chat connects, the waiting message sends. How: This waits up to 15 seconds for no entry to be waiting.
+	await expect( relButObj ).toHaveCount( 0 );                      // What: Reload Gone Assertion. Why: The button goes with the banner. How: This expects none.
 
 	await expect.poll( () => outTexFun( curPagObj ) ).toEqual( [] ); // What: Emptied Assertion. Why: A sent message leaves the device's outbox. How: This waits for the outbox to empty.
 

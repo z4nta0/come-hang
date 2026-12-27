@@ -72,6 +72,8 @@ import type { SheHanTyp } from '../ui/sheet.tsx';             // What: Sheet Han
  * of messages, and the composer at the bottom. The log opens with the
  * history kept on this device, then watches the chat, adding each message
  * as it arrives, and stays at its newest message while someone reads there.
+ * A long chat draws its newest messages first and earlier ones as the log
+ * nears its top, holding the message being read in its place.
  * Each message from another member shows their avatar in their own color,
  * their name, and its time, while the member's own messages sit on the other
  * side in the accent, and a status post, saying someone is on their way or
@@ -108,6 +110,7 @@ const FAI_MES_STR = "The message couldn't be sent. Check your connection and try
 const EVE_FUL_STR = "No more photos fit. An event holds 100 photos and each person can add 30, or 300 and 60 when the group's owner has the upgrade."; // What: Event Full String. Why: The rules refuse a photo past either of an event's caps. How: This is the message the composer announces, giving both caps for both plans.
 const FAI_PHO_STR = "The photo couldn't be sent. Check your connection and try again.";       // What: Failure Photo String. Why: A failed photo shouldn't leave someone guessing. How: This is the message the composer announces.
 const GAP_MIL_NUM = 300000;                                                                   // What: Gap Milliseconds Number. Why: Messages from one sender close together read as one run. How: This is five minutes, the gap that starts a new run.
+const MES_PAG_NUM = 50;                                                                       // What: Message Page Number. Why: Drawing a long chat's every message as it opened made it slow, so the log draws its newest first and earlier ones as it nears its top. How: This is how many it draws at a time.
 const OFF_PHO_STR = "Photos send only while you're online. Try again once you're connected."; // What: Offline Photo String. Why: A photo has to upload to be counted and sent, so it can't wait on the device the way a message can. How: This is the message the composer announces.
 const RET_MIL_NUM = 1000;                                                                     // What: Retry Milliseconds Number. Why: A refused watch, as before the membership mirror catches up, should try again soon. How: This is how long it waits.
 
@@ -334,7 +337,7 @@ const useChaDatFun = ( groIdeStr : string ) : ChaDatTyp => { // What: Use Chat D
 
 // #region Components
 
-type CicProTyp = { groIdeStr : string, namStr : string, onLoaFun : () => void, onOpeFun : ( bytArr : Uint8Array< ArrayBuffer > ) => void, phoIdeStr : string }; // What: Chat Image Component Props Type. Why: A message's photo is found by its group and ID, named for its sender, and opens its viewer. How: This types ChaImaCom's props.
+type CicProTyp = { groIdeStr : string, logEleRef : React.RefObject< HTMLDivElement | null >, namStr : string, onLoaFun : () => void, onOpeFun : ( bytArr : Uint8Array< ArrayBuffer > ) => void, phoIdeStr : string }; // What: Chat Image Component Props Type. Why: A message's photo is found by its group and ID, waits until it nears the log's view, is named for its sender, and opens its viewer. How: This types ChaImaCom's props.
 
 // #region ChaImaCom
 
@@ -343,14 +346,19 @@ type CicProTyp = { groIdeStr : string, namStr : string, onLoaFun : () => void, o
  *
  * @summary
  * Renders a photo message's photo, decrypted from the copy kept on this
- * device, as a button that opens it whole. While it decrypts it says so, and
- * once the device no longer keeps it, cleared by age or by the member, or
- * never fetched, it says the photo isn't on this device.
+ * device, as a button that opens it whole. The photo is read and decrypted
+ * only once its message comes within one log's height of the log's view, so
+ * a long chat opens without decrypting every photo it keeps. Until then, and
+ * while it decrypts, it says the photo is loading, and once the device no
+ * longer keeps it, cleared by age or by the member, or never fetched, it says
+ * the photo isn't on this device.
  *
  * @author z4nta0 <https://github.com/z4nta0>
  *
  * @param props.groIdeStr - Group Identifier String: The group whose chat it
  *                          is.
+ * @param props.logEleRef - Log Element Reference: The log the message
+ *                          scrolls in, whose view decides when it loads.
  * @param props.namStr    - Name String: The sender's name, empty for the
  *                          member themselves.
  * @param props.onLoaFun  - On Load Function: Runs once the image has loaded
@@ -363,22 +371,59 @@ type CicProTyp = { groIdeStr : string, namStr : string, onLoaFun : () => void, o
  *
  * @example
  * ```tsx
- * ChaImaCom({ groIdeStr, namStr, onLoaFun, ... }) // => <ChaImaCom />
+ * ChaImaCom({ groIdeStr, logEleRef, namStr, ... }) // => <ChaImaCom />
  * ```
  *
 */
 
-function ChaImaCom ( { groIdeStr, namStr, onLoaFun, onOpeFun, phoIdeStr } : CicProTyp ) : React.JSX.Element {
+function ChaImaCom ( { groIdeStr, logEleRef, namStr, onLoaFun, onOpeFun, phoIdeStr } : CicProTyp ) : React.JSX.Element {
 
 
-	const [ phoBytArr, setPhoBytArr ] = useState< Uint8Array< ArrayBuffer > | null | undefined >( undefined ); // What: Photo Bytes Array And Setter. Why: The photo shows once decrypted, or a note once it's known to be gone. How: This holds the bytes, null when the device doesn't keep it, and undefined while it decrypts.
+	const [ neaVieBoo, setNeaVieBoo ] = useState( false );                                                     // What: Near View Boolean And Setter. Why: A photo far from the log's view isn't read yet. How: This turns true once its message comes near, and stays true.
+	const [ phoBytArr, setPhoBytArr ] = useState< Uint8Array< ArrayBuffer > | null | undefined >( undefined ); // What: Photo Bytes Array And Setter. Why: The photo shows once decrypted, or a note once it's known to be gone. How: This holds the bytes, null when the device doesn't keep it, and undefined while it waits or decrypts.
+
+
+	const notParRef = useRef< HTMLParagraphElement >( null ); // What: Note Paragraph Reference. Why: The loading note is what nears the log's view. How: This holds its element.
 
 
 	const phoUrlObj = useBytUrlFun( phoBytArr ?? null ); // What: Photo URL Object. Why: The image shows the photo by address. How: This makes one for its bytes, null until then.
 
 
 
-	useEffect( () => { // What: Photo Load Effect. Why: The photo is read from the device as the message shows. How: This decrypts it, keeping the result while the message is shown, and logs a failure as a photo not kept.
+	useEffect( () => { // What: Near View Effect. Why: Decrypting every kept photo as a long chat opens made it slow, so a photo waits until its message nears the log's view (Section 22). How: This watches the loading note against the log, grown by one log's height above and below, and marks the photo near once it's seen, stopping there.
+
+
+		const logCurEle = logEleRef.current; // What: Log Current Element. Why: The note nears view inside the log, which scrolls on its own. How: This reads the log.
+		const notCurEle = notParRef.current; // What: Note Current Element. Why: The watch follows the note. How: This reads it.
+
+
+		if ( neaVieBoo || notCurEle === null ) return; // What: Settled Guard. Why: A photo already near, or with no note, needs no watch. How: This returns.
+
+
+
+		if ( logCurEle === null || typeof IntersectionObserver === 'undefined' ) { setNeaVieBoo( true ); return; } // What: Fallback Guard. Why: Without a log or a watcher to wait on, the photo shouldn't stay unread. How: This marks it near at once.
+
+
+
+		const intObsObj = new IntersectionObserver( ( entObsArr ) => { if ( entObsArr.some( ( entObsObj ) => entObsObj.isIntersecting ) ) setNeaVieBoo( true ); }, { root : logCurEle, rootMargin : '100% 0px' } ); // What: Intersection Observer Object. Why: The photo starts loading a log's height before it scrolls into view, so it's usually ready on arrival. How: This marks it near once the note is within one log's height of the log's view.
+
+
+		intObsObj.observe( notCurEle ); // What: Observe Call. Why: The watch starts on the note. How: This observes it.
+
+
+
+		return () => intObsObj.disconnect(); // What: Cleanup Return. Why: The watch ends once the photo is near or the message goes. How: This disconnects it.
+
+
+	}, [ logEleRef, neaVieBoo ] ); // What: Effect Dependency Array. Why: The watch starts once and ends when the photo is near. How: logEleRef names the log, and neaVieBoo turning true ends it.
+
+
+
+	useEffect( () => { // What: Photo Load Effect. Why: The photo is read from the device once its message nears the log's view. How: This decrypts it, keeping the result while the message is shown, and logs a failure as a photo not kept.
+
+
+		if ( !neaVieBoo ) return; // What: Far Guard. Why: A photo far from view waits. How: This returns until it's near.
+
 
 
 		let actValBoo = true; // What: Active Value Boolean. Why: A read finishing after the message is gone mustn't change it. How: This is true until the cleanup runs.
@@ -391,7 +436,7 @@ function ChaImaCom ( { groIdeStr, namStr, onLoaFun, onOpeFun, phoIdeStr } : CicP
 		return () => { actValBoo = false; }; // What: Cleanup Return. Why: Late reads mustn't land. How: This marks the message gone.
 
 
-	}, [ groIdeStr, phoIdeStr ] ); // What: Effect Dependency Array. Why: Each photo is read once. How: groIdeStr and phoIdeStr name it.
+	}, [ groIdeStr, neaVieBoo, phoIdeStr ] ); // What: Effect Dependency Array. Why: Each photo is read once, when it nears view. How: groIdeStr and phoIdeStr name it, and neaVieBoo turning true starts the read.
 
 
 
@@ -399,7 +444,17 @@ function ChaImaCom ( { groIdeStr, namStr, onLoaFun, onOpeFun, phoIdeStr } : CicP
 
 
 
-	if ( phoBytArr === undefined || phoUrlObj?.bytArr !== phoBytArr ) return <p className={ cssModObj.mesNotPar }>Loading the photo…</p>; // What: Loading Return. Why: The photo takes a moment to decrypt and get its address. How: This says it's on its way.
+	if ( phoBytArr === undefined || phoUrlObj?.bytArr !== phoBytArr ) return ( // What: Loading Return. Why: The photo waits to near view, then takes a moment to decrypt and get its address. How: This says it's on its way.
+
+
+		<p
+			ref={ notParRef }
+
+			className={ cssModObj.mesNotPar }
+		>Loading the photo…</p> // What: Message Note Paragraph Element. Why: The member should know the photo is coming, and the note is what nears the log's view. How: This says it's loading, watched against the log.
+
+
+	);
 
 
 
@@ -528,15 +583,19 @@ type GccProTyp = { groIdeStr : string, groNamStr : string, ownBoo : boolean }; /
  * Renders the open group's chat: the pinned next event when there is one,
  * the log, which is a live region so new messages and status lines are
  * announced, and the composer. The log scrolls itself, staying at its newest
- * message while someone reads there and when they send one. Enter sends and
- * Shift+Enter starts a new line. A message with characters the chat
- * refuses, or a send that fails, is announced beside the composer, and the
- * text stays to try again. Key it by the group, so a new group starts afresh.
+ * message while someone reads there and when they send one. It draws the
+ * newest messages first and a page more as it nears its top, keeping the
+ * message being read where it was. Enter sends and Shift+Enter starts a new
+ * line. A message with characters the chat refuses, or a send that fails, is
+ * announced beside the composer, and the text stays to try again. Key it by
+ * the group, so a new group starts afresh.
  *
  * @author z4nta0 <https://github.com/z4nta0>
  *
  * @param props.groIdeStr - Group Identifier String: The group whose chat it
  *                          is.
+ * @param props.logEleRef - Log Element Reference: The log the message
+ *                          scrolls in, whose view decides when it loads.
  * @param props.groNamStr - Group Name String: The group's name, shown in the
  *                          composer's hint.
  * @param props.ownBoo    - Owner Boolean: Whether the member owns the
@@ -554,9 +613,11 @@ type GccProTyp = { groIdeStr : string, groNamStr : string, ownBoo : boolean }; /
 function GroChaCom ( { groIdeStr, groNamStr, ownBoo } : GccProTyp ) : React.JSX.Element {
 
 
+	const ancRecRef = useRef< { eleObj : Element, topNum : number } | null >( null );    // What: Anchor Record Reference. Why: Earlier messages drawn above the one being read mustn't move it. How: This holds that message and where it sat on the screen until they're drawn, null otherwise.
 	const filInpRef = useRef< HTMLInputElement >( null );                                // What: File Input Reference. Why: The photo button opens the device's photo picker. How: This holds the hidden file input it clicks.
 	const logBotRef = useRef( true );                                                    // What: Log Bottom Reference. Why: The log follows new messages only while someone reads at its end. How: This holds whether it sits at its bottom.
 	const logEleRef = useRef< HTMLDivElement >( null );                                  // What: Log Element Reference. Why: The log scrolls itself. How: This holds its element.
+	const mesOrdRef = useRef< HTMLOListElement >( null );                                // What: Messages Ordered-List Reference. Why: The log draws earlier messages as its oldest drawn one nears view. How: This holds the list whose first entry is watched.
 	const sheHanRef = useRef< SheHanTyp >( null );                                       // What: Sheet Handle Reference. Why: The pinned event opens its sheet. How: This holds the sheet's handle.
 	const uplSenRef = useRef< { chpSenObj : ChpSenTyp, filObj : File } | null >( null ); // What: Upload Sent Reference. Why: A photo whose message was refused, such as just after a group is made, is sent again without being counted again. How: This holds the last uploaded photo with the file it came from.
 	const vieHanRef = useRef< SheHanTyp >( null );                                       // What: Viewer Handle Reference. Why: A tapped photo opens its viewer. How: This holds the viewer's handle.
@@ -568,11 +629,14 @@ function GroChaCom ( { groIdeStr, groNamStr, ownBoo } : GccProTyp ) : React.JSX.
 	const [ senErrStr, setSenErrStr ] = useState( '' );                                                // What: Send Error String And Setter. Why: A refused or failed send is announced. How: This holds the message, empty when there's none.
 	const [ senReqBoo, setSenReqBoo ] = useState( false );                                             // What: Send Request Boolean And Setter. Why: A second send while the first is out would send twice. How: This is true while one is out.
 	const [ texValStr, setTexValStr ] = useState( '' );                                                // What: Text Value String And Setter. Why: The composer shows what's typed. How: This holds it.
+	const [ shoCouNum, setShoCouNum ] = useState( MES_PAG_NUM );                                       // What: Shown Count Number And Setter. Why: A long chat draws its newest messages first. How: This holds how many of them the log draws, growing by a page as it nears its top.
 
 
 	const scrOpeFun = useScrOpeFun(); // What: Screen Open Function. Why: A photos line opens its event in the Events section. How: This reads the function that opens a screen.
 
 	const { chaErrStr, eveIdeArr, eveNexObj, eveRunObj, memRecMap, mesAddFun, mesRecArr, uidValStr } = useChaDatFun( groIdeStr ); // What: Chat Data. Why: The chat shows what the hook loads. How: This reads each part.
+
+	const firIndNum = Math.max( 0, mesRecArr.length - shoCouNum ); // What: First Index Number. Why: The log draws only its newest messages until it nears its top. How: This is the place of the oldest one drawn, 0 once all are.
 
 
 
@@ -587,6 +651,67 @@ function GroChaCom ( { groIdeStr, groNamStr, ownBoo } : GccProTyp ) : React.JSX.
 
 
 	const logEndFun = () : void => { if ( logBotRef.current && logEleRef.current ) logEleRef.current.scrollTop = logEleRef.current.scrollHeight; }; // What: Log End Function. Why: A photo takes its height only once loaded, which can push the newest message out of view. How: This moves the log to its bottom again when it sat there.
+
+
+
+	useEffect( () => { // What: Earlier Messages Effect. Why: Drawing a long chat's every message as it opened made it slow, so the log draws its newest first and a page more as it nears its top. How: This watches the oldest drawn message against the log, grown by one log's height above, and draws a page more once it's seen, noting the message so it holds its place.
+
+
+		const firCurEle = mesOrdRef.current?.firstElementChild ?? null; // What: First Current Element. Why: The oldest drawn message is the one that nears the top. How: This reads the list's first entry, null with no list.
+		const logCurEle = logEleRef.current;                             // What: Log Current Element. Why: The message nears view inside the log, which scrolls on its own. How: This reads the log.
+
+
+		if ( firIndNum === 0 || firCurEle === null ) return; // What: Settled Guard. Why: A log drawing every message, or with none, needs no watch. How: This returns.
+
+
+
+		if ( logCurEle === null || typeof IntersectionObserver === 'undefined' ) { setShoCouNum( Number.POSITIVE_INFINITY ); return; } // What: Fallback Guard. Why: Without a log or a watcher to wait on, earlier messages shouldn't stay out of reach. How: This draws every message at once.
+
+
+
+		const intObsObj = new IntersectionObserver( ( entObsArr ) => { // What: Intersection Observer Object. Why: Earlier messages are drawn a log's height before the top scrolls into view, so scrolling up rarely meets the end. How: This draws a page more once the oldest drawn message is within one log's height above the log's view.
+
+
+			if ( !entObsArr.some( ( entObsObj ) => entObsObj.isIntersecting ) ) return; // What: Far Guard. Why: The message is still far from view. How: This returns.
+
+
+
+			ancRecRef.current = { eleObj : firCurEle, topNum : firCurEle.getBoundingClientRect().top }; // What: Anchor Record Assignment. Why: The message has to sit where it does once earlier ones are drawn above it. How: This notes it with its place on the screen.
+
+
+			setShoCouNum( ( preCouNum ) => preCouNum + MES_PAG_NUM ); // What: Shown Count Call. Why: The log draws a page more. How: This grows the count by a page.
+
+
+		}, { root : logCurEle, rootMargin : '100% 0px 0px' } ); // What: Observer Options. Why: The watch measures against the log's view, reaching a log's height above it. How: This names the log as the root and grows its top edge by its height.
+
+
+		intObsObj.observe( firCurEle ); // What: Observe Call. Why: The watch starts on the oldest drawn message. How: This observes it.
+
+
+
+		return () => intObsObj.disconnect(); // What: Cleanup Return. Why: The watch moves to the new oldest message once more are drawn, and ends with the chat. How: This disconnects it.
+
+
+	}, [ firIndNum ] ); // What: Effect Dependency Array. Why: The oldest drawn message changes as more are drawn or the chat's history arrives. How: firIndNum changes with it.
+
+
+
+	useLayoutEffect( () => { // What: Anchor Hold Effect. Why: Earlier messages drawn above the one being read would push it down the screen, which the browser's scroll anchoring doesn't undo at the log's very top in any of the three engines (measured 2026-12-24). How: This moves the log by however far the noted message moved, before the screen is painted, which is nothing when the browser held it already.
+
+
+		const ancRecObj = ancRecRef.current; // What: Anchor Record Object. Why: Only a page drawn above needs its place held. How: This reads the noted message.
+
+
+		if ( ancRecObj === null || logEleRef.current === null ) return; // What: Unnoted Guard. Why: A change with no noted message, or no log, needs nothing held. How: This returns.
+
+
+
+		ancRecRef.current = null; // What: Anchor Clear Assignment. Why: The place is held once. How: This forgets the message.
+
+		logEleRef.current.scrollTop += ancRecObj.eleObj.getBoundingClientRect().top - ancRecObj.topNum; // What: Hold Scroll Assignment. Why: The message being read stays where it was. How: This scrolls the log down by how far the message moved.
+
+
+	}, [ shoCouNum ] ); // What: Effect Dependency Array. Why: The place is held when a page more is drawn. How: shoCouNum grows then.
 
 
 
@@ -852,15 +977,19 @@ function GroChaCom ( { groIdeStr, groNamStr, ownBoo } : GccProTyp ) : React.JSX.
 				) : ( // What: Messages Branch. Why: A chat with messages lists them. How: This renders the list.
 
 
-					<ol className={ cssModObj.chaMesOrd }>{ /* What: Chat Messages Ordered List Element. Why: The messages read in the order they were sent. How: This lists them, oldest first. */ }
+					<ol
+						ref={ mesOrdRef }
+
+						className={ cssModObj.chaMesOrd }
+					>{ /* What: Chat Messages Ordered List Element. Why: The messages read in the order they were sent. How: This lists them, oldest first, its first entry watched to draw earlier ones. */ }
 
 
-						{ mesRecArr.map( ( mesRecObj, mesIndNum ) => { // What: Message Map. Why: Each message gets its own entry. How: This renders one per message, joining a sender's messages close together into one run.
+						{ mesRecArr.slice( firIndNum ).map( ( mesRecObj, mesIndNum ) => { // What: Message Map. Why: Each drawn message gets its own entry. How: This renders one per message from the oldest drawn on, joining a sender's messages close together into one run.
 
 
 							const memRecObj = memRecMap.get( mesRecObj.senUidStr );                                                                  // What: Member Record Object. Why: The message shows its sender. How: This looks them up, undefined for someone who left.
 							const ownMesBoo = mesRecObj.senUidStr === uidValStr;                                                                     // What: Own Message Boolean. Why: The member's own messages sit on their side. How: This compares the sender with them.
-							const preRecObj = mesRecArr[ mesIndNum - 1 ] as MesRecTyp | undefined;                                                   // What: Previous Record Object. Why: A message close after its sender's last continues their run. How: This reads the one before it. // What: Type Assertion Note. Why: The first message has none before it. How: The as reads it as possibly missing.
+							const preRecObj = mesRecArr[ firIndNum + mesIndNum - 1 ] as MesRecTyp | undefined;                                       // What: Previous Record Object. Why: A message close after its sender's last continues their run, even when that one isn't drawn yet. How: This reads the one before it in the whole chat. // What: Type Assertion Note. Why: The first message has none before it. How: The as reads it as possibly missing.
 							const senNamStr = memRecObj?.namTexStr || ( memRecObj ? 'Someone' : 'Former member' );                                   // What: Sender Name String. Why: A message names its sender, even one with no name yet or who left. How: This takes their name, or a stand-in.
 							const staKinStr = staOnlFun( mesRecObj.texValStr );                                                                      // What: Status Kind String. Why: A status post shows as a line rather than a message. How: This reads its kind, null for a typed message or a photo.
 							const briDetObj = staKinStr === 'add' || staKinStr === 'cla' ? briDetFun( mesRecObj.texValStr ) : null;                  // What: Bring Details Object. Why: A bring-list line opens its event at the list. How: This reads the post's details, null for any other line.
@@ -966,6 +1095,7 @@ function GroChaCom ( { groIdeStr, groNamStr, ownBoo } : GccProTyp ) : React.JSX.
 
 											<ChaImaCom
 												groIdeStr={ groIdeStr }
+												logEleRef={ logEleRef }
 												namStr={ ownMesBoo ? '' : senNamStr }
 												phoIdeStr={ imgDetObj.phoIdeStr }
 
